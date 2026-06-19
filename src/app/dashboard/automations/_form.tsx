@@ -17,6 +17,7 @@ export type AutomationDefaults = {
   body?: string;
   buttons?: { label: string; url: string }[];
   public_reply_text?: string | null;
+  image_url?: string | null;
 };
 
 export function AutomationForm({
@@ -91,12 +92,17 @@ export function AutomationForm({
 
       <div>
         <label className={label}>DM message</label>
-        <textarea name="body" defaultValue={defaults.body} rows={4} className={field} placeholder="Hey! Here's the link you asked for 💕" />
+        <textarea name="body" defaultValue={defaults.body} rows={3} className={field} placeholder="Hey! Here's the link you asked for 💕" />
       </div>
 
       <div>
-        <label className={label}>Buttons / links (one per line: Label | https://url)</label>
-        <textarea name="buttons" defaultValue={buttonsText} rows={2} className={field} placeholder="Shop now | https://yourstore.com/product" />
+        <label className={label}>Card image URL (optional)</label>
+        <input name="image_url" defaultValue={defaults.image_url ?? ""} className={field} placeholder="https://…/product.jpg — shows at the top of the DM card" />
+      </div>
+
+      <div>
+        <label className={label}>Buttons / links (one per line: Label | https://url — up to 3)</label>
+        <textarea name="buttons" defaultValue={buttonsText} rows={3} className={field} placeholder={"Shop on Douyinshop | https://douyinshop.in\nVisit my page | https://instagram.com/you"} />
       </div>
 
       <div>

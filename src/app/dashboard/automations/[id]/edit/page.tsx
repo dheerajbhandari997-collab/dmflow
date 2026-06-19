@@ -6,7 +6,7 @@ import { updateAutomation } from "../../actions";
 import { AutomationForm, type AutomationDefaults } from "../../_form";
 
 type Trigger = { media_scope: string; media_id: string | null; keyword_mode: string; keywords: string[] };
-type Template = { body: string; buttons: { label: string; url: string }[]; public_reply_text: string | null };
+type Template = { body: string; buttons: { label: string; url: string }[]; public_reply_text: string | null; image_url: string | null };
 type Row = {
   id: string;
   name: string;
@@ -29,7 +29,7 @@ export default async function EditAutomationPage({
 
   const { data } = await supabase
     .from("automations")
-    .select("id, name, ig_account_id, triggers(media_scope, media_id, keyword_mode, keywords), dm_templates(body, buttons, public_reply_text)")
+    .select("id, name, ig_account_id, triggers(media_scope, media_id, keyword_mode, keywords), dm_templates(body, buttons, public_reply_text, image_url)")
     .eq("id", id)
     .maybeSingle();
   if (!data) notFound();
@@ -51,6 +51,7 @@ export default async function EditAutomationPage({
     body: tmpl?.body,
     buttons: tmpl?.buttons,
     public_reply_text: tmpl?.public_reply_text,
+    image_url: tmpl?.image_url,
   };
 
   return (

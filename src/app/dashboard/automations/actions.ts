@@ -32,6 +32,7 @@ export async function createAutomation(formData: FormData) {
     .filter(Boolean);
   const body = String(formData.get("body") ?? "").trim();
   const publicReply = String(formData.get("public_reply_text") ?? "").trim() || null;
+  const imageUrl = String(formData.get("image_url") ?? "").trim() || null;
   const buttons = parseButtons(String(formData.get("buttons") ?? ""));
 
   const back = (msg: string) => redirect("/dashboard/automations/new?error=" + encodeURIComponent(msg));
@@ -57,6 +58,7 @@ export async function createAutomation(formData: FormData) {
     body,
     buttons,
     public_reply_text: publicReply,
+    image_url: imageUrl,
   });
 
   redirect("/dashboard/automations");
@@ -75,6 +77,7 @@ export async function updateAutomation(formData: FormData) {
   const keywords = String(formData.get("keywords") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
   const body = String(formData.get("body") ?? "").trim();
   const publicReply = String(formData.get("public_reply_text") ?? "").trim() || null;
+  const imageUrl = String(formData.get("image_url") ?? "").trim() || null;
   const buttons = parseButtons(String(formData.get("buttons") ?? ""));
 
   if (!body) redirect(`/dashboard/automations/${id}/edit?error=` + encodeURIComponent("DM message can't be empty"));
@@ -84,7 +87,10 @@ export async function updateAutomation(formData: FormData) {
     .from("triggers")
     .update({ media_scope: mediaScope, media_id: mediaScope === "specific" ? mediaId : null, keyword_mode: keywordMode, keywords })
     .eq("automation_id", id);
-  await supabase.from("dm_templates").update({ body, buttons, public_reply_text: publicReply }).eq("automation_id", id);
+  await supabase
+    .from("dm_templates")
+    .update({ body, buttons, public_reply_text: publicReply, image_url: imageUrl })
+    .eq("automation_id", id);
 
   revalidatePath("/dashboard/automations");
   redirect("/dashboard/automations");

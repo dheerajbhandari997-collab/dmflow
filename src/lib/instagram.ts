@@ -81,9 +81,11 @@ export async function sendPrivateReply(
   token: string,
   commentId: string,
   text: string,
-  buttons: LinkButton[] = []
+  buttons: LinkButton[] = [],
+  imageUrl: string | null = null
 ) {
-  const message = buttons.length
+  const rich = buttons.length > 0 || !!imageUrl;
+  const message = rich
     ? {
         attachment: {
           type: "template",
@@ -94,11 +96,16 @@ export async function sendPrivateReply(
                 // generic template: title/subtitle capped at 80 chars each
                 title: text.slice(0, 80) || "Here you go 💌",
                 ...(text.length > 80 ? { subtitle: text.slice(80, 160) } : {}),
-                buttons: buttons.slice(0, 3).map((b) => ({
-                  type: "web_url",
-                  url: b.url,
-                  title: b.label.slice(0, 20), // button title cap
-                })),
+                ...(imageUrl ? { image_url: imageUrl } : {}),
+                ...(buttons.length
+                  ? {
+                      buttons: buttons.slice(0, 3).map((b) => ({
+                        type: "web_url",
+                        url: b.url,
+                        title: b.label.slice(0, 20), // button title cap
+                      })),
+                    }
+                  : {}),
               },
             ],
           },

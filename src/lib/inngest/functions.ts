@@ -11,7 +11,7 @@ import { commentMatches, type KeywordMode, type MediaScope } from "@/lib/matcher
 const HOURLY_LIMIT = 200; // Meta cap: 200 messages/hour/account
 
 type Trigger = { media_scope: MediaScope; media_id: string | null; keyword_mode: KeywordMode; keywords: string[] };
-type Template = { body: string; buttons: { label: string; url: string }[]; public_reply_text: string | null };
+type Template = { body: string; buttons: { label: string; url: string }[]; public_reply_text: string | null; image_url: string | null };
 type Automation = { id: string; org_id: string; triggers: Trigger[]; dm_templates: Template[] };
 
 // Comment → DM pipeline. Idempotent (one DM per comment), rate-limited, opt-out aware.
@@ -39,7 +39,7 @@ export const processComment = inngest.createFunction(
     // Active automations for this account, with their trigger + template.
     const { data: autos } = await admin
       .from("automations")
-      .select("id, org_id, triggers(media_scope, media_id, keyword_mode, keywords), dm_templates(body, buttons, public_reply_text)")
+      .select("id, org_id, triggers(media_scope, media_id, keyword_mode, keywords), dm_templates(body, buttons, public_reply_text, image_url)")
       .eq("ig_account_id", account.id)
       .eq("status", "active");
 
@@ -81,7 +81,7 @@ export const processComment = inngest.createFunction(
     const buttons = (template.buttons ?? []) as { label: string; url: string }[];
 
     try {
-      await sendPrivateReply(igUserId, token, commentId, template.body, buttons);
+      await sendPrivateReply(igUserId, token, commentId, template.body, buttons, template.image_url ?? null);
       if (template.public_reply_text) {
         await replyToComment(commentId, token, template.public_reply_text).catch(() => {});
       }
