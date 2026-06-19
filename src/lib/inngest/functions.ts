@@ -6,7 +6,7 @@ import {
   replyToComment,
   refreshLongLivedToken,
 } from "@/lib/instagram";
-import { commentMatches, renderDm, type KeywordMode, type MediaScope } from "@/lib/matcher";
+import { commentMatches, type KeywordMode, type MediaScope } from "@/lib/matcher";
 
 const HOURLY_LIMIT = 200; // Meta cap: 200 messages/hour/account
 
@@ -78,10 +78,10 @@ export const processComment = inngest.createFunction(
     const template = match.dm_templates?.[0];
     if (!template) return { skipped: "no_template" };
     const token = decrypt(account.access_token_enc as string);
-    const body = renderDm(template);
+    const buttons = (template.buttons ?? []) as { label: string; url: string }[];
 
     try {
-      await sendPrivateReply(igUserId, token, commentId, body);
+      await sendPrivateReply(igUserId, token, commentId, template.body, buttons);
       if (template.public_reply_text) {
         await replyToComment(commentId, token, template.public_reply_text).catch(() => {});
       }

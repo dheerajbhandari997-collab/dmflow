@@ -71,12 +71,45 @@ export async function subscribeComments(igId: string, token: string) {
   return res.json();
 }
 
+type LinkButton = { label: string; url: string };
+
 // Private Reply: send a DM in response to a comment (one per comment, within 7 days).
-export async function sendPrivateReply(igId: string, token: string, commentId: string, text: string) {
+// With link buttons, sends a generic template so the links are tappable buttons;
+// otherwise a plain text message.
+export async function sendPrivateReply(
+  igId: string,
+  token: string,
+  commentId: string,
+  text: string,
+  buttons: LinkButton[] = []
+) {
+  const message = buttons.length
+    ? {
+        attachment: {
+          type: "template",
+          payload: {
+            template_type: "generic",
+            elements: [
+              {
+                // generic template: title/subtitle capped at 80 chars each
+                title: text.slice(0, 80) || "Here you go 💌",
+                ...(text.length > 80 ? { subtitle: text.slice(80, 160) } : {}),
+                buttons: buttons.slice(0, 3).map((b) => ({
+                  type: "web_url",
+                  url: b.url,
+                  title: b.label.slice(0, 20), // button title cap
+                })),
+              },
+            ],
+          },
+        },
+      }
+    : { text };
+
   const res = await fetch(`${GRAPH}/${VERSION}/${igId}/messages?access_token=${encodeURIComponent(token)}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ recipient: { comment_id: commentId }, message: { text } }),
+    body: JSON.stringify({ recipient: { comment_id: commentId }, message }),
   });
   const json = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(`IG send ${res.status}: ${JSON.stringify(json)}`);
