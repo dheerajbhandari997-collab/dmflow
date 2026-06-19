@@ -1,6 +1,18 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { verifySignature } from "@/lib/instagram";
+import { inngest } from "@/lib/inngest/client";
 import { NextResponse } from "next/server";
+
+type CommentChange = {
+  field: string;
+  value?: {
+    id?: string;
+    text?: string;
+    from?: { id?: string; username?: string };
+    media?: { id?: string };
+  };
+};
+type WebhookBody = { entry?: { id?: string; changes?: CommentChange[] }[] };
 
 export const runtime = "nodejs";
 
@@ -33,6 +45,28 @@ export async function POST(request: Request) {
   const admin = createAdminClient();
   await admin.from("events_raw").insert({ payload });
 
-  // TODO(Phase 2): await inngest.send({ name: "ig/comment.received", data: payload })
+  // Normalize comment changes → one pipeline event per comment.
+  const body = payload as WebhookBody;
+  const events = [];
+  for (const entry of body.entry ?? []) {
+    const igUserId = entry.id;
+    for (const change of entry.changes ?? []) {
+      if (change.field !== "comments" || !change.value?.id || !igUserId) continue;
+      const v = change.value;
+      events.push({
+        name: "ig/comment.received" as const,
+        data: {
+          igUserId,
+          commentId: v.id!,
+          text: v.text ?? "",
+          fromId: v.from?.id ?? "",
+          fromUsername: v.from?.username ?? null,
+          mediaId: v.media?.id ?? "",
+        },
+      });
+    }
+  }
+  if (events.length) await inngest.send(events);
+
   return NextResponse.json({ ok: true });
 }
