@@ -91,8 +91,8 @@ export function AutomationForm({
       </div>
 
       <div>
-        <label className={label}>DM message</label>
-        <textarea name="body" defaultValue={defaults.body} rows={3} className={field} placeholder="Hey! Here's the link you asked for 💕" />
+        <label className={label}>DM message (optional)</label>
+        <textarea name="body" defaultValue={defaults.body} rows={3} className={field} placeholder="Leave blank for an image + buttons only card" />
       </div>
 
       <div>

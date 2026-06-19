@@ -37,7 +37,7 @@ export async function createAutomation(formData: FormData) {
 
   const back = (msg: string) => redirect("/dashboard/automations/new?error=" + encodeURIComponent(msg));
   if (!igAccountId) back("Pick an Instagram account");
-  if (!body) back("DM message can't be empty");
+  if (!body && !imageUrl && buttons.length === 0) back("Add a message, an image, or at least one button");
 
   const { data: auto, error } = await supabase
     .from("automations")
@@ -80,7 +80,8 @@ export async function updateAutomation(formData: FormData) {
   const imageUrl = String(formData.get("image_url") ?? "").trim() || null;
   const buttons = parseButtons(String(formData.get("buttons") ?? ""));
 
-  if (!body) redirect(`/dashboard/automations/${id}/edit?error=` + encodeURIComponent("DM message can't be empty"));
+  if (!body && !imageUrl && buttons.length === 0)
+    redirect(`/dashboard/automations/${id}/edit?error=` + encodeURIComponent("Add a message, an image, or at least one button"));
 
   await supabase.from("automations").update({ name, ig_account_id: igAccountId }).eq("id", id);
   await supabase

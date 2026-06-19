@@ -93,8 +93,8 @@ export async function sendPrivateReply(
             template_type: "generic",
             elements: [
               {
-                // generic template: title/subtitle capped at 80 chars each
-                title: text.slice(0, 80) || "Here you go 💌",
+                // generic template requires a title; blank space = "no text" look
+                title: text.slice(0, 80) || " ",
                 ...(text.length > 80 ? { subtitle: text.slice(80, 160) } : {}),
                 ...(imageUrl ? { image_url: imageUrl } : {}),
                 ...(buttons.length
