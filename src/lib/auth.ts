@@ -1,0 +1,35 @@
+import { createClient } from "@/lib/supabase/server";
+import { redirect } from "next/navigation";
+
+export type Org = { id: string; name: string };
+
+// Returns the signed-in user's first org (or null). RLS ensures they only see their own.
+export async function getCurrentOrg(): Promise<Org | null> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return null;
+
+  const { data } = await supabase
+    .from("memberships")
+    .select("organizations(id, name)")
+    .limit(1)
+    .maybeSingle();
+
+  const org = (data?.organizations as unknown as Org) ?? null;
+  return org;
+}
+
+// Use in dashboard pages: ensures a user + org, else redirects.
+export async function requireOrg(): Promise<Org> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+
+  const org = await getCurrentOrg();
+  if (!org) redirect("/onboarding");
+  return org;
+}
