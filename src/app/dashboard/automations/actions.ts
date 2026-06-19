@@ -62,6 +62,34 @@ export async function createAutomation(formData: FormData) {
   redirect("/dashboard/automations");
 }
 
+export async function updateAutomation(formData: FormData) {
+  const supabase = await createClient();
+  const id = String(formData.get("id") ?? "");
+  if (!id) redirect("/dashboard/automations");
+
+  const name = String(formData.get("name") ?? "").trim() || "Untitled automation";
+  const igAccountId = String(formData.get("ig_account_id") ?? "");
+  const mediaScope = String(formData.get("media_scope") ?? "any");
+  const mediaId = String(formData.get("media_id") ?? "").trim() || null;
+  const keywordMode = String(formData.get("keyword_mode") ?? "any");
+  const keywords = String(formData.get("keywords") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+  const body = String(formData.get("body") ?? "").trim();
+  const publicReply = String(formData.get("public_reply_text") ?? "").trim() || null;
+  const buttons = parseButtons(String(formData.get("buttons") ?? ""));
+
+  if (!body) redirect(`/dashboard/automations/${id}/edit?error=` + encodeURIComponent("DM message can't be empty"));
+
+  await supabase.from("automations").update({ name, ig_account_id: igAccountId }).eq("id", id);
+  await supabase
+    .from("triggers")
+    .update({ media_scope: mediaScope, media_id: mediaScope === "specific" ? mediaId : null, keyword_mode: keywordMode, keywords })
+    .eq("automation_id", id);
+  await supabase.from("dm_templates").update({ body, buttons, public_reply_text: publicReply }).eq("automation_id", id);
+
+  revalidatePath("/dashboard/automations");
+  redirect("/dashboard/automations");
+}
+
 export async function toggleStatus(formData: FormData) {
   const supabase = await createClient();
   const id = String(formData.get("id") ?? "");

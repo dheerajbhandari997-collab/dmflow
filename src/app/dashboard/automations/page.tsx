@@ -51,6 +51,10 @@ export default async function AutomationsPage() {
                 <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${a.status === "active" ? "bg-green-100 text-green-700" : "bg-neutral-100 text-neutral-600"}`}>
                   {a.status}
                 </span>
+                <Link href={`/dashboard/automations/${a.id}/edit`}
+                  className="rounded-lg border border-neutral-300 px-3 py-1.5 text-xs font-medium hover:bg-neutral-50">
+                  Edit
+                </Link>
                 <form action={toggleStatus}>
                   <input type="hidden" name="id" value={a.id} />
                   <input type="hidden" name="status" value={a.status} />
