@@ -11,14 +11,21 @@ export async function getCurrentOrg(): Promise<Org | null> {
   } = await supabase.auth.getUser();
   if (!user) return null;
 
-  const { data } = await supabase
+  // Two-step (deterministic oldest membership) — avoids nested-join RLS quirks.
+  const { data: mem } = await supabase
     .from("memberships")
-    .select("organizations(id, name)")
+    .select("org_id, created_at")
+    .order("created_at", { ascending: true })
     .limit(1)
     .maybeSingle();
+  if (!mem) return null;
 
-  const org = (data?.organizations as unknown as Org) ?? null;
-  return org;
+  const { data: org } = await supabase
+    .from("organizations")
+    .select("id, name")
+    .eq("id", mem.org_id)
+    .maybeSingle();
+  return (org as Org) ?? null;
 }
 
 // Use in dashboard pages: ensures a user + org, else redirects.

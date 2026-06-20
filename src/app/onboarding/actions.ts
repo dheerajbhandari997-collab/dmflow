@@ -13,8 +13,19 @@ export async function createOrg(formData: FormData) {
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const name = String(formData.get("name") ?? "").trim() || "My workspace";
   const admin = createAdminClient();
+
+  // Idempotent: if the user already has an org, go straight to the dashboard
+  // (prevents duplicate workspaces on retries / double-submits).
+  const { data: existing } = await admin
+    .from("memberships")
+    .select("org_id")
+    .eq("user_id", user.id)
+    .limit(1)
+    .maybeSingle();
+  if (existing) redirect("/dashboard");
+
+  const name = String(formData.get("name") ?? "").trim() || "My workspace";
 
   const { data: org, error } = await admin
     .from("organizations")
