@@ -19,7 +19,7 @@ export default function TermsPage() {
           The service is provided &quot;as is&quot; without warranties. We are not liable for actions
           taken by Meta on your Instagram account.
         </p>
-        <p>Contact: support@dmflow.app</p>
+        <p>Contact: <a href="mailto:team@douyinshop.in" className="text-accent underline">team@douyinshop.in</a></p>
       </section>
     </main>
   );

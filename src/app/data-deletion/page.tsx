@@ -15,7 +15,7 @@ export default function DataDeletionPage() {
             <strong>Delete your workspace</strong> to remove all automations, contacts, and logs.
           </li>
           <li>
-            Or email <strong>privacy@dmflow.app</strong> from your account email with the subject
+            Or email <strong>team@douyinshop.in</strong> from your account email with the subject
             &quot;Delete my data&quot;. We process requests within 30 days.
           </li>
         </ul>

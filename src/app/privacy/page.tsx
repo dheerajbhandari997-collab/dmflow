@@ -38,7 +38,7 @@ export default function PrivacyPage() {
         </p>
 
         <h2 className="pt-4 text-lg font-semibold">Contact</h2>
-        <p>Questions: privacy@dmflow.app</p>
+        <p>Questions: <a href="mailto:team@douyinshop.in" className="text-accent underline">team@douyinshop.in</a></p>
       </section>
     </main>
   );
