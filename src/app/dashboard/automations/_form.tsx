@@ -239,14 +239,16 @@ export function AutomationForm({
                 {/* buttons */}
                 <div className="mt-2 space-y-2">
                   {c.buttons.map((b, bi) => (
-                    <div key={bi} className="flex gap-1.5">
-                      <input value={b.label} onChange={(e) => setBtn(ci, bi, { label: e.target.value })} className="input flex-1" placeholder="Button label" />
-                      <select value={b.kind} onChange={(e) => setBtn(ci, bi, { kind: e.target.value as "url" | "reply" })} className="input w-24">
-                        <option value="url">Link</option>
-                        <option value="reply">Reply</option>
-                      </select>
-                      <input value={b.value} onChange={(e) => setBtn(ci, bi, { value: e.target.value })} className="input flex-1" placeholder={b.kind === "url" ? "https://…" : "reply text"} />
-                      <button type="button" onClick={() => removeBtn(ci, bi)} className="px-1 text-danger">×</button>
+                    <div key={bi} className="space-y-1.5 rounded-xl border border-border bg-surface/40 p-2">
+                      <div className="flex items-center gap-1.5">
+                        <input value={b.label} onChange={(e) => setBtn(ci, bi, { label: e.target.value })} className="input flex-1" placeholder="Button label" />
+                        <select value={b.kind} onChange={(e) => setBtn(ci, bi, { kind: e.target.value as "url" | "reply" })} className="input w-[88px] flex-none">
+                          <option value="url">Link</option>
+                          <option value="reply">Reply</option>
+                        </select>
+                        <button type="button" onClick={() => removeBtn(ci, bi)} aria-label="Remove button" className="flex h-8 w-8 flex-none items-center justify-center rounded-lg text-danger hover:bg-danger/10">×</button>
+                      </div>
+                      <input value={b.value} onChange={(e) => setBtn(ci, bi, { value: e.target.value })} className="input w-full" placeholder={b.kind === "url" ? "https://your-link.com" : "Reply text to send"} />
                     </div>
                   ))}
                   {c.buttons.length < 3 && <button type="button" onClick={() => addBtn(ci)} className="text-xs font-medium text-accent hover:underline">+ Add button</button>}
