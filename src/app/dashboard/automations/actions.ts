@@ -2,42 +2,74 @@
 
 import { requireOrg } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
+
+// Upload a card image to Supabase Storage; returns its public URL.
+export async function uploadCardImage(formData: FormData): Promise<{ url?: string; error?: string }> {
+  await requireOrg();
+  const file = formData.get("file");
+  if (!(file instanceof File) || file.size === 0) return { error: "No file" };
+  if (file.size > 5_242_880) return { error: "Max 5MB" };
+
+  const ext = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
+  const path = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+  const admin = createAdminClient();
+  const { error } = await admin.storage
+    .from("card-images")
+    .upload(path, new Uint8Array(await file.arrayBuffer()), { contentType: file.type || "image/jpeg" });
+  if (error) return { error: error.message };
+  return { url: admin.storage.from("card-images").getPublicUrl(path).data.publicUrl };
+}
 
 type Button = { label: string; url?: string; reply?: string };
 type Card = { title: string; image_url: string | null; buttons: Button[] };
 type SupabaseError = { code?: string; message?: string } | null;
 
-// "Label | https://url" → link button; "Label | some text" → quick-reply button.
-function parseButtons(raw: string): Button[] {
-  return raw
-    .split("\n")
-    .map((l) => l.trim())
-    .filter(Boolean)
-    .map((l): Button | null => {
-      const i = l.indexOf("|");
-      if (i === -1) return null;
-      const labelRaw = l.slice(0, i).trim();
-      const value = l.slice(i + 1).trim();
-      if (!labelRaw || !value) return null;
-      const label = labelRaw.slice(0, 20);
-      return /^https?:\/\//i.test(value) ? { label, url: value } : { label, reply: value };
+const clampStr = (s: unknown, n: number) => (typeof s === "string" ? s.slice(0, n) : "");
+
+// Parse the client-built `cards` JSON payload (max 4 cards, 3 buttons each).
+function sanitizeCards(raw: string): Card[] {
+  let arr: unknown;
+  try {
+    arr = JSON.parse(raw || "[]");
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(arr)) return [];
+  return arr
+    .slice(0, 4)
+    .map((c): Card => {
+      const o = (c ?? {}) as Record<string, unknown>;
+      const buttons = (Array.isArray(o.buttons) ? o.buttons : [])
+        .slice(0, 3)
+        .map((b): Button | null => {
+          const bo = (b ?? {}) as Record<string, unknown>;
+          const label = clampStr(bo.label, 20).trim();
+          const url = typeof bo.url === "string" && bo.url.trim() ? bo.url.trim() : undefined;
+          const reply = !url && typeof bo.reply === "string" && bo.reply.trim() ? bo.reply.trim() : undefined;
+          return label && (url || reply) ? { label, ...(url ? { url } : { reply }) } : null;
+        })
+        .filter((b): b is Button => b !== null);
+      return {
+        title: clampStr(o.title, 1000).trim(),
+        image_url: typeof o.image_url === "string" && o.image_url ? o.image_url : null,
+        buttons,
+      };
     })
-    .filter((b): b is Button => b !== null);
+    .filter((c) => c.title || c.image_url || c.buttons.length);
 }
 
-const CARD_COUNT = 3;
-
-function parseCards(formData: FormData): Card[] {
-  const cards: Card[] = [];
-  for (let n = 0; n < CARD_COUNT; n++) {
-    const title = String(formData.get(`card${n}_body`) ?? "").trim();
-    const image_url = String(formData.get(`card${n}_image`) ?? "").trim() || null;
-    const buttons = parseButtons(String(formData.get(`card${n}_buttons`) ?? ""));
-    if (title || image_url || buttons.length) cards.push({ title, image_url, buttons });
+// Keywords come as a JSON array (chips) or fall back to comma-separated text.
+function parseKeywords(raw: string): string[] {
+  try {
+    const a = JSON.parse(raw);
+    if (Array.isArray(a)) return a.map(String).map((s) => s.trim()).filter(Boolean);
+  } catch {
+    /* not json */
   }
-  return cards;
+  return raw.split(",").map((s) => s.trim()).filter(Boolean);
 }
 
 function legacyTemplatePayload(cards: Card[], publicReply: string | null) {
@@ -70,9 +102,9 @@ export async function createAutomation(formData: FormData) {
   const mediaScope = String(formData.get("media_scope") ?? "any");
   const mediaId = String(formData.get("media_id") ?? "").trim() || null;
   const keywordMode = String(formData.get("keyword_mode") ?? "any");
-  const keywords = String(formData.get("keywords") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+  const keywords = parseKeywords(String(formData.get("keywords") ?? ""));
   const publicReply = String(formData.get("public_reply_text") ?? "").trim() || null;
-  const cards = parseCards(formData);
+  const cards = sanitizeCards(String(formData.get("cards") ?? ""));
 
   const back = (msg: string) => redirect("/dashboard/automations/new?error=" + encodeURIComponent(msg));
   if (!igAccountId) back("Pick an Instagram account");
@@ -131,9 +163,9 @@ export async function updateAutomation(formData: FormData) {
   const mediaScope = String(formData.get("media_scope") ?? "any");
   const mediaId = String(formData.get("media_id") ?? "").trim() || null;
   const keywordMode = String(formData.get("keyword_mode") ?? "any");
-  const keywords = String(formData.get("keywords") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+  const keywords = parseKeywords(String(formData.get("keywords") ?? ""));
   const publicReply = String(formData.get("public_reply_text") ?? "").trim() || null;
-  const cards = parseCards(formData);
+  const cards = sanitizeCards(String(formData.get("cards") ?? ""));
 
   if (cards.length === 0)
     redirect(`/dashboard/automations/${id}/edit?error=` + encodeURIComponent("Add at least one card (message, image, or a button)"));
