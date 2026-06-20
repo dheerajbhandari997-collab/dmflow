@@ -71,8 +71,8 @@ export async function subscribeComments(igId: string, token: string) {
   return res.json();
 }
 
-// A button is either a link (url) or a quick-reply (reply text sent on tap).
-type LinkButton = { label: string; url?: string; reply?: string; payload?: string };
+// A button is either a link (url), a quick-reply (reply text sent on tap), or a remind button.
+type LinkButton = { label: string; url?: string; reply?: string; payload?: string; remind?: boolean };
 
 export type Card = { title?: string; image_url?: string | null; buttons?: LinkButton[] };
 

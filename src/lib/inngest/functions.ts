@@ -1,4 +1,4 @@
-import { inngest, type CommentEventData, type PostbackEventData } from "./client";
+import { inngest, type CommentEventData, type PostbackEventData, type ReminderEventData } from "./client";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { decrypt, encrypt } from "@/lib/crypto";
 import {
@@ -261,15 +261,13 @@ export const processPostback = inngest.createFunction(
       return { sent: true };
     }
 
-    // Remind button → schedule a 12-hour follow-up DM via delayed function.
+    // Remind button → emit a reminder event; the handler sleeps 12h then sends.
     if (payload.startsWith("remind:")) {
       const automationId = payload.slice("remind:".length).trim();
       if (!automationId) return { skipped: "empty" };
-      // Schedule reminder to fire in 12 hours.
       await inngest.send({
         name: "ig/reminder.send",
         data: { igUserId, senderId, automationId },
-        delay: 12 * 60 * 60, // 12 hours in seconds
       });
       return { scheduled: true };
     }
@@ -278,11 +276,15 @@ export const processPostback = inngest.createFunction(
   }
 );
 
-// Delayed 12-hour reminder: re-send the automation's cards to the user.
+// Delayed 12-hour reminder: wait 12h, then re-send the automation's cards.
 export const sendReminder = inngest.createFunction(
   { id: "send-reminder", triggers: [{ event: "ig/reminder.send" }] },
-  async ({ event }) => {
-    const { igUserId, senderId, automationId } = event.data as Record<string, string>;
+  async ({ event, step }) => {
+    const { igUserId, senderId, automationId } = event.data as ReminderEventData;
+
+    // Durable 12-hour wait — survives restarts; resumes exactly once.
+    await step.sleep("wait-12h", "12h");
+
     const admin = createAdminClient();
 
     // Fetch the automation's template + cards.
