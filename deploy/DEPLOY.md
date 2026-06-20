@@ -39,7 +39,7 @@ Verify: `node -v` (>= 20), `nginx -v`, `pm2 -v`.
 
 ```bash
 cd ~
-git clone https://github.com/YOUR_GH/dmflow.git
+git clone https://github.com/dheerajbhandari997-collab/dmflow.git
 cd dmflow
 npm ci
 
@@ -105,7 +105,7 @@ add Ingress `0.0.0.0/0` TCP **80** and **443**.
 
 Test the VM directly without touching DNS — add a temporary hosts entry on your **laptop**:
 ```
-<VM_PUBLIC_IP>  app.douyinshop.in
+140.245.12.107  app.douyinshop.in
 ```
 Browse https://app.douyinshop.in — you'll hit the VM (cert is CF-origin, so use a CF-trusted
 path or accept the warning; the point is to confirm the app renders + logs in). Remove the
@@ -115,7 +115,7 @@ hosts line when done. Fix anything broken BEFORE the real cutover.
 
 1. Cloudflare → SSL/TLS → Overview → set mode to **Full (strict)**. Enable **Always Use HTTPS**.
 2. Cloudflare → DNS → edit the `app` record:
-   - Change **CNAME → cname.vercel-dns.com**  to  **A → `<VM_PUBLIC_IP>`**
+   - Change **CNAME → cname.vercel-dns.com**  to  **A → `140.245.12.107`**
    - Proxy status: **Proxied (orange cloud)**  ← hides VM IP, enables edge TLS
    - TTL stays Auto/300.
 3. Propagation is near-instant for proxied records. Verify:
