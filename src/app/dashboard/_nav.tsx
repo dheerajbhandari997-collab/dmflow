@@ -28,14 +28,17 @@ function Icon({ href, d }: { href: string; d: string }) {
   );
 }
 
-export function DashNav({ variant }: { variant: "sidebar" | "mobile" }) {
+const adminItem = { href: "/dashboard/admin", label: "Admin", icon: "M12 2 4 5v6c0 5 3.4 8.5 8 10 4.6-1.5 8-5 8-10V5z" };
+
+export function DashNav({ variant, isAdmin = false }: { variant: "sidebar" | "mobile"; isAdmin?: boolean }) {
   const path = usePathname();
+  const navItems = isAdmin ? [...items, adminItem] : items;
   const isActive = (href: string) => (href === "/dashboard" ? path === href : path.startsWith(href));
 
   if (variant === "mobile") {
     return (
       <nav className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-around border-t border-border bg-surface/90 px-2 pb-[env(safe-area-inset-bottom)] pt-1.5 backdrop-blur md:hidden">
-        {items.map((n) => (
+        {navItems.map((n) => (
           <Link key={n.href} href={n.href}
             className={`flex flex-col items-center gap-0.5 rounded-lg px-3 py-1.5 text-[10px] font-medium ${isActive(n.href) ? "text-accent" : "text-dim"}`}>
             <Icon href={n.href} d={n.icon} />
@@ -48,7 +51,7 @@ export function DashNav({ variant }: { variant: "sidebar" | "mobile" }) {
 
   return (
     <nav className="mt-4 flex flex-1 flex-col gap-1">
-      {items.map((n) => (
+      {navItems.map((n) => (
         <Link key={n.href} href={n.href}
           className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${isActive(n.href) ? "bg-accent/15 text-accent" : "text-dim hover:bg-surface-2 hover:text-text"}`}>
           <Icon href={n.href} d={n.icon} />

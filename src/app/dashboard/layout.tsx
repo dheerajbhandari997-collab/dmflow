@@ -1,9 +1,10 @@
-import { requireOrg } from "@/lib/auth";
+import { requireOrg, isAdminUser } from "@/lib/auth";
 import { signOut } from "@/app/auth/actions";
 import { DashNav } from "./_nav";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const org = await requireOrg();
+  const admin = await isAdminUser();
   return (
     <div className="min-h-screen md:flex">
       {/* desktop sidebar */}
@@ -12,7 +13,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
           <div className="text-lg font-bold tracking-tight"><span className="brand">DMFlow</span></div>
           <div className="mt-0.5 truncate text-xs text-dim">{org.name}</div>
         </div>
-        <DashNav variant="sidebar" />
+        <DashNav variant="sidebar" isAdmin={admin} />
         <form action={signOut}>
           <button type="submit" className="w-full rounded-lg px-3 py-2 text-left text-sm text-dim transition-colors hover:bg-surface-2 hover:text-text">
             Sign out
@@ -32,7 +33,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         <div className="mx-auto max-w-5xl animate-in">{children}</div>
       </main>
 
-      <DashNav variant="mobile" />
+      <DashNav variant="mobile" isAdmin={admin} />
     </div>
   );
 }

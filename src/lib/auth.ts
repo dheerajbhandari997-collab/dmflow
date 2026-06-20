@@ -40,3 +40,30 @@ export async function requireOrg(): Promise<Org> {
   if (!org) redirect("/onboarding");
   return org;
 }
+
+// Admin allowlist from ADMIN_EMAILS (comma-separated, case-insensitive).
+function adminEmails(): string[] {
+  return (process.env.ADMIN_EMAILS ?? "")
+    .split(",")
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+}
+
+export async function isAdminUser(): Promise<boolean> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  const email = user?.email?.toLowerCase();
+  return !!email && adminEmails().includes(email);
+}
+
+// Gate admin-only pages.
+export async function requireAdmin(): Promise<void> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+  if (!user.email || !adminEmails().includes(user.email.toLowerCase())) redirect("/dashboard");
+}

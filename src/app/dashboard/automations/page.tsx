@@ -26,6 +26,20 @@ export default async function AutomationsPage({
     .order("created_at", { ascending: false });
   const rows = (data ?? []) as unknown as Row[];
 
+  // Per-automation run results (sent / failed / not-eligible) from message_log.
+  const { data: logs } = await supabase.from("message_log").select("automation_id, status, error");
+  const stats = new Map<string, { sent: number; failed: number; ineligible: number }>();
+  for (const l of (logs ?? []) as { automation_id: string | null; status: string | null; error: string | null }[]) {
+    if (!l.automation_id) continue;
+    const s = stats.get(l.automation_id) ?? { sent: 0, failed: 0, ineligible: 0 };
+    if (l.status === "sent") s.sent++;
+    else if (l.status === "failed") {
+      s.failed++;
+      if (l.error && (l.error.includes("2534025") || l.error.includes("2534014"))) s.ineligible++;
+    }
+    stats.set(l.automation_id, s);
+  }
+
   return (
     <div>
       <div className="flex items-center justify-between">
@@ -49,6 +63,7 @@ export default async function AutomationsPage({
         {rows.map((a) => {
           const trig = a.triggers?.[0];
           const kw = trig && trig.keyword_mode !== "any" ? trig.keywords.join(", ") : "any comment";
+          const st = stats.get(a.id);
           return (
             <div key={a.id} className="card flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0 flex-1">
@@ -59,6 +74,13 @@ export default async function AutomationsPage({
                 <div className="mt-1 truncate text-xs text-dim">
                   @{a.instagram_accounts?.username ?? "—"} · triggers on {kw}
                 </div>
+                {st && (st.sent || st.failed) ? (
+                  <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px]">
+                    <span className="rounded-md bg-success/12 px-1.5 py-0.5 font-medium text-success">✓ {st.sent} sent</span>
+                    {st.failed > 0 && <span className="rounded-md bg-danger/12 px-1.5 py-0.5 font-medium text-danger">✗ {st.failed} failed</span>}
+                    {st.ineligible > 0 && <span className="rounded-md bg-warn/12 px-1.5 py-0.5 font-medium text-warn">{st.ineligible} not eligible</span>}
+                  </div>
+                ) : null}
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <span className={`pill ${a.status === "active" ? "bg-success/15 text-success" : "bg-surface-2 text-dim"}`}>
