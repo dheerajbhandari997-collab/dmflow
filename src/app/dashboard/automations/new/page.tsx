@@ -18,10 +18,10 @@ export default async function NewAutomationPage({
   if (!accounts || accounts.length === 0) {
     return (
       <div>
-        <h1 className="text-2xl font-bold text-neutral-900">New automation</h1>
-        <p className="mt-4 text-sm text-neutral-600">
+        <h1 className="text-2xl font-bold">New automation</h1>
+        <p className="mt-4 text-sm text-dim">
           Connect an Instagram account first.{" "}
-          <Link href="/dashboard/accounts" className="font-medium text-indigo-600 hover:underline">Go to Instagram</Link>
+          <Link href="/dashboard/accounts" className="font-medium text-accent hover:underline">Go to Instagram</Link>
         </p>
       </div>
     );
@@ -30,11 +30,11 @@ export default async function NewAutomationPage({
   const media = await getOrgMedia();
 
   return (
-    <div className="max-w-2xl">
-      <h1 className="text-2xl font-bold text-neutral-900">New automation</h1>
-      {error && <p className="mt-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">{error}</p>}
+    <div>
+      <h1 className="text-2xl font-bold">New automation</h1>
+      {error && <p className="mt-4 rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-sm text-danger">{error}</p>}
+      <p className="mt-1 mb-5 text-xs text-dim">Starts paused — activate it from the list when ready.</p>
       <AutomationForm action={createAutomation} accounts={accounts} media={media} submitLabel="Create automation" />
-      <p className="mt-3 text-xs text-neutral-400">New automations start paused — activate from the list when ready.</p>
     </div>
   );
 }

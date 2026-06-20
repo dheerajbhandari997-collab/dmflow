@@ -8,6 +8,7 @@ export type MediaItem = {
   permalink: string;
   caption: string;
   mediaType: string;
+  imageUrl: string | null;
 };
 
 // Fetches recent media (posts/reels) for all of the org's connected accounts,
@@ -24,7 +25,7 @@ export async function getOrgMedia(): Promise<MediaItem[]> {
     try {
       const token = decrypt(a.access_token_enc as string);
       const res = await fetch(
-        `https://graph.instagram.com/v24.0/me/media?fields=id,permalink,media_type,caption&limit=50&access_token=${encodeURIComponent(token)}`
+        `https://graph.instagram.com/v24.0/me/media?fields=id,permalink,media_type,caption,media_url,thumbnail_url&limit=50&access_token=${encodeURIComponent(token)}`
       );
       const json = await res.json();
       for (const m of json.data ?? []) {
@@ -35,6 +36,7 @@ export async function getOrgMedia(): Promise<MediaItem[]> {
           permalink: m.permalink,
           caption: (m.caption ?? "").replace(/\s+/g, " ").slice(0, 50),
           mediaType: m.media_type,
+          imageUrl: m.thumbnail_url ?? m.media_url ?? null,
         });
       }
     } catch {
