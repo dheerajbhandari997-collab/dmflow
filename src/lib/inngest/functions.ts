@@ -75,7 +75,7 @@ async function loadActiveAutomations(admin: ReturnType<typeof createAdminClient>
 export const processComment = inngest.createFunction(
   {
     id: "process-comment",
-    concurrency: { limit: 10 },
+    concurrency: { limit: 5 },
     throttle: { limit: 2, period: "1s", key: "event.data.igUserId" }, // IG cap: ~2 msg calls/sec/account
     triggers: [{ event: "ig/comment.received" }],
   },
@@ -205,7 +205,7 @@ export const refreshTokens = inngest.createFunction(
 // Quick-reply (postback) handler: when a user taps a "reply" button, send the
 // canned text back to them. Payload format: "reply:<text>".
 export const processPostback = inngest.createFunction(
-  { id: "process-postback", concurrency: { limit: 10 }, triggers: [{ event: "ig/postback.received" }] },
+  { id: "process-postback", concurrency: { limit: 5 }, triggers: [{ event: "ig/postback.received" }] },
   async ({ event }) => {
     const { igUserId, senderId, payload } = event.data as PostbackEventData;
     if (!payload?.startsWith("reply:")) return { skipped: "not_a_reply" };
