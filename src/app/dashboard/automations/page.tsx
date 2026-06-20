@@ -23,48 +23,44 @@ export default async function AutomationsPage() {
   return (
     <div>
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-neutral-900">Automations</h1>
-        <Link href="/dashboard/automations/new"
-          className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700">
-          New automation
-        </Link>
+        <h1 className="text-2xl font-bold">Automations</h1>
+        <Link href="/dashboard/automations/new" className="btn btn-primary">+ New</Link>
       </div>
 
       <div className="mt-6 space-y-3">
         {rows.length === 0 && (
-          <p className="text-sm text-neutral-500">
-            No automations yet. Create one to start replying to comments with DMs.
-          </p>
+          <div className="card flex flex-col items-center gap-3 p-10 text-center">
+            <div className="text-sm text-dim">No automations yet.</div>
+            <Link href="/dashboard/automations/new" className="btn btn-primary">Create your first automation</Link>
+          </div>
         )}
         {rows.map((a) => {
           const trig = a.triggers?.[0];
           const kw = trig && trig.keyword_mode !== "any" ? trig.keywords.join(", ") : "any comment";
           return (
-            <div key={a.id} className="flex items-center justify-between rounded-2xl border border-neutral-200 bg-white p-4">
-              <div>
-                <div className="font-semibold text-neutral-900">{a.name}</div>
-                <div className="mt-0.5 text-xs text-neutral-500">
-                  @{a.instagram_accounts?.username ?? "—"} · triggers on: {kw}
+            <div key={a.id} className="card flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <span className={`h-2 w-2 rounded-full ${a.status === "active" ? "bg-success" : "bg-dim"}`} />
+                  <span className="truncate font-semibold">{a.name}</span>
+                </div>
+                <div className="mt-1 truncate text-xs text-dim">
+                  @{a.instagram_accounts?.username ?? "—"} · triggers on {kw}
                 </div>
               </div>
-              <div className="flex items-center gap-2">
-                <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${a.status === "active" ? "bg-green-100 text-green-700" : "bg-neutral-100 text-neutral-600"}`}>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className={`pill ${a.status === "active" ? "bg-success/15 text-success" : "bg-surface-2 text-dim"}`}>
                   {a.status}
                 </span>
-                <Link href={`/dashboard/automations/${a.id}/edit`}
-                  className="rounded-lg border border-neutral-300 px-3 py-1.5 text-xs font-medium hover:bg-neutral-50">
-                  Edit
-                </Link>
+                <Link href={`/dashboard/automations/${a.id}/edit`} className="btn btn-ghost px-3 py-1.5 text-xs">Edit</Link>
                 <form action={toggleStatus}>
                   <input type="hidden" name="id" value={a.id} />
                   <input type="hidden" name="status" value={a.status} />
-                  <button className="rounded-lg border border-neutral-300 px-3 py-1.5 text-xs font-medium hover:bg-neutral-50">
-                    {a.status === "active" ? "Pause" : "Activate"}
-                  </button>
+                  <button className="btn btn-ghost px-3 py-1.5 text-xs">{a.status === "active" ? "Pause" : "Activate"}</button>
                 </form>
                 <form action={deleteAutomation}>
                   <input type="hidden" name="id" value={a.id} />
-                  <button className="rounded-lg px-2 py-1.5 text-xs text-red-500 hover:bg-red-50">Delete</button>
+                  <button className="rounded-lg px-2 py-1.5 text-xs text-danger hover:bg-danger/10">Delete</button>
                 </form>
               </div>
             </div>

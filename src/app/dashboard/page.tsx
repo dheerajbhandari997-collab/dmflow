@@ -20,28 +20,26 @@ export default async function DashboardPage() {
 
   return (
     <div>
-      <h1 className="text-2xl font-bold text-neutral-900">Overview</h1>
-      <p className="mt-1 text-sm text-neutral-500">Workspace: {org.name}</p>
+      <h1 className="text-2xl font-bold">Overview</h1>
+      <p className="mt-1 text-sm text-dim">{org.name}</p>
 
       <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
         {stats.map((s) => (
-          <div key={s.label} className="rounded-2xl border border-neutral-200 bg-white p-5">
-            <div className="text-3xl font-bold text-neutral-900">{s.value}</div>
-            <div className="mt-1 text-sm text-neutral-500">{s.label}</div>
+          <div key={s.label} className="card p-5">
+            <div className="bg-gradient-to-br from-text to-dim bg-clip-text text-3xl font-bold text-transparent">{s.value}</div>
+            <div className="mt-1 text-sm text-dim">{s.label}</div>
           </div>
         ))}
       </div>
 
       {(accounts ?? 0) === 0 && (
-        <div className="mt-6 rounded-2xl border border-indigo-200 bg-indigo-50 p-6">
-          <h2 className="font-semibold text-indigo-900">Connect your Instagram</h2>
-          <p className="mt-1 text-sm text-indigo-700">
+        <div className="card mt-6 overflow-hidden p-6">
+          <div className="pointer-events-none absolute" />
+          <h2 className="font-semibold">Connect your Instagram</h2>
+          <p className="mt-1 text-sm text-dim">
             Link an Instagram Professional account to start building comment-to-DM automations.
           </p>
-          <Link href="/dashboard/accounts"
-            className="mt-4 inline-block rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700">
-            Connect Instagram
-          </Link>
+          <Link href="/dashboard/accounts" className="btn btn-primary mt-4">Connect Instagram</Link>
         </div>
       )}
     </div>
