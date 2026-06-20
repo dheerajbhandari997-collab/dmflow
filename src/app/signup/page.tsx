@@ -10,7 +10,7 @@ export default async function SignupPage({
   return (
     <main className="flex min-h-screen items-center justify-center p-4">
       <div className="card w-full max-w-sm p-8 animate-in">
-        <div className="text-lg font-bold tracking-tight">DM<span className="text-accent">Flow</span></div>
+        <div className="text-lg font-bold tracking-tight"><span className="brand">DMFlow</span></div>
         <h1 className="mt-5 text-2xl font-bold">Create your account</h1>
         <p className="mt-1 text-sm text-dim">Automate comment-to-DM on Instagram</p>
 

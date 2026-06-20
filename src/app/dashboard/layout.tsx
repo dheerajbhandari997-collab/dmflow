@@ -9,7 +9,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       {/* desktop sidebar */}
       <aside className="sticky top-0 hidden h-screen w-64 flex-col border-r border-border bg-surface/60 p-4 backdrop-blur md:flex">
         <div className="px-2 py-2">
-          <div className="text-lg font-bold tracking-tight">DM<span className="text-accent">Flow</span></div>
+          <div className="text-lg font-bold tracking-tight"><span className="brand">DMFlow</span></div>
           <div className="mt-0.5 truncate text-xs text-dim">{org.name}</div>
         </div>
         <DashNav variant="sidebar" />
@@ -22,7 +22,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
       {/* mobile top bar */}
       <header className="sticky top-0 z-30 flex items-center justify-between border-b border-border bg-surface/80 px-4 py-3 backdrop-blur md:hidden">
-        <div className="text-base font-bold tracking-tight">DM<span className="text-accent">Flow</span></div>
+        <div className="text-base font-bold tracking-tight"><span className="brand">DMFlow</span></div>
         <form action={signOut}>
           <button type="submit" className="text-xs text-dim hover:text-text">Sign out</button>
         </form>

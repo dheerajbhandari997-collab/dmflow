@@ -5,7 +5,7 @@ export default function Home() {
     <main className="flex min-h-screen flex-col">
       <header className="mx-auto flex w-full max-w-6xl items-center justify-between px-6 py-5">
         <div className="text-lg font-bold tracking-tight">
-          DM<span className="text-accent">Flow</span>
+          <span className="brand">DMFlow</span>
         </div>
         <Link href="/login" className="text-sm font-medium text-dim hover:text-text">Sign in</Link>
       </header>

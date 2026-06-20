@@ -1,19 +1,24 @@
 @import "tailwindcss";
 
-/* DMFlow — premium dark design system */
+/* DMFlow — bold & branded design system */
 @theme {
-  --color-bg: #0b0b10;
-  --color-surface: #16161e;
-  --color-surface-2: #1e1e2a;
-  --color-border: #2a2a38;
-  --color-text: #f4f4f8;
-  --color-dim: #9a9aae;
-  --color-accent: #8b7cff;
-  --color-accent-hover: #9d90ff;
-  --color-success: #34d399;
-  --color-danger: #fb7185;
+  --color-bg: #0a0911;
+  --color-surface: #15131f;
+  --color-surface-2: #201d30;
+  --color-border: #2c2840;
+  --color-text: #f7f5fd;
+  --color-dim: #a39db8;
+  --color-accent: #b266ff;
+  --color-accent-hover: #c084ff;
+  --color-pink: #ff4d8d;
+  --color-success: #22d3a5;
+  --color-danger: #fb5d74;
   --color-warn: #fbbf24;
   --font-sans: var(--font-geist-sans);
+}
+
+:root {
+  --grad-brand: linear-gradient(120deg, #ff4d8d 0%, #b266ff 50%, #6a5cff 100%);
 }
 
 html { color-scheme: dark; }
@@ -25,7 +30,7 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* ambient glow */
+/* bold ambient glow */
 body::before {
   content: "";
   position: fixed;
@@ -33,21 +38,33 @@ body::before {
   z-index: -1;
   pointer-events: none;
   background:
-    radial-gradient(55rem 55rem at 85% -15%, rgba(139, 124, 255, 0.10), transparent 60%),
-    radial-gradient(45rem 45rem at -15% 115%, rgba(139, 124, 255, 0.06), transparent 60%);
+    radial-gradient(40rem 40rem at 90% -10%, rgba(178, 102, 255, 0.18), transparent 55%),
+    radial-gradient(38rem 38rem at -10% 0%, rgba(255, 77, 141, 0.12), transparent 55%),
+    radial-gradient(40rem 40rem at 50% 120%, rgba(106, 92, 255, 0.10), transparent 60%);
 }
 
-::selection { background: rgba(139, 124, 255, 0.32); }
-::-webkit-scrollbar { width: 10px; height: 10px; }
-::-webkit-scrollbar-thumb { background: #2a2a38; border-radius: 9999px; }
-::-webkit-scrollbar-thumb:hover { background: #3a3a4a; }
+h1, h2, h3 { letter-spacing: -0.025em; }
 
-/* ---- reusable components ---- */
+::selection { background: rgba(178, 102, 255, 0.35); }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: #2c2840; border-radius: 9999px; }
+::-webkit-scrollbar-thumb:hover { background: #3a3550; }
+
+/* brand wordmark / gradient text */
+.brand {
+  background: var(--grad-brand);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  font-weight: 800;
+}
+
+/* ---- components ---- */
 .card {
-  background: color-mix(in srgb, var(--color-surface) 92%, transparent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--color-surface) 96%, transparent), color-mix(in srgb, var(--color-surface) 88%, transparent));
   border: 1px solid var(--color-border);
-  border-radius: 16px;
-  backdrop-filter: blur(8px);
+  border-radius: 20px;
+  transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1), border-color 0.18s ease, box-shadow 0.18s ease;
 }
 
 .btn {
@@ -55,46 +72,48 @@ body::before {
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  border-radius: 10px;
-  padding: 0.6rem 1.05rem;
-  font-weight: 600;
-  font-size: 0.875rem;
-  transition: background 0.12s ease, box-shadow 0.12s ease, transform 0.08s ease, filter 0.12s ease, border-color 0.12s ease;
+  border-radius: 12px;
+  padding: 0.65rem 1.15rem;
+  font-weight: 700;
+  font-size: 0.9rem;
+  letter-spacing: -0.01em;
+  transition: transform 0.08s ease, box-shadow 0.16s ease, filter 0.16s ease, background 0.16s ease, border-color 0.16s ease;
   cursor: pointer;
   touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
   user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
-.btn:active { transform: scale(0.95); filter: brightness(0.88); }
+.btn:active { transform: scale(0.95); filter: brightness(0.9); }
 @media (prefers-reduced-motion: reduce) { .btn:active { transform: none; filter: brightness(0.85); } }
-.btn-primary { background: var(--color-accent); color: #fff; }
-.btn-primary:hover { background: var(--color-accent-hover); box-shadow: 0 10px 28px rgba(139, 124, 255, 0.28); }
-.btn-ghost { border: 1px solid var(--color-border); color: var(--color-text); background: transparent; }
-.btn-ghost:hover { background: var(--color-surface-2); }
+
+.btn-primary { background: var(--grad-brand); color: #fff; box-shadow: 0 6px 20px rgba(178, 102, 255, 0.32); }
+.btn-primary:hover { box-shadow: 0 10px 32px rgba(255, 77, 141, 0.4); filter: brightness(1.06); }
+.btn-ghost { border: 1px solid var(--color-border); color: var(--color-text); background: var(--color-surface-2); }
+.btn-ghost:hover { border-color: var(--color-accent); }
 
 .input {
   width: 100%;
   background: var(--color-surface-2);
   border: 1px solid var(--color-border);
-  border-radius: 10px;
-  padding: 0.6rem 0.8rem;
-  font-size: 0.875rem;
+  border-radius: 12px;
+  padding: 0.65rem 0.85rem;
+  font-size: 0.9rem;
   color: var(--color-text);
   outline: none;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
-.input:focus { border-color: var(--color-accent); box-shadow: 0 0 0 3px rgba(139, 124, 255, 0.15); }
+.input:focus { border-color: var(--color-accent); box-shadow: 0 0 0 3px rgba(178, 102, 255, 0.2); }
 .input::placeholder { color: var(--color-dim); }
 
-.label { display: block; font-size: 0.8rem; font-weight: 500; color: var(--color-dim); margin-bottom: 0.35rem; }
+.label { display: block; font-size: 0.8rem; font-weight: 600; color: var(--color-dim); margin-bottom: 0.4rem; }
 
-.pill { display: inline-flex; align-items: center; gap: 0.3rem; border-radius: 9999px; padding: 0.2rem 0.6rem; font-size: 0.7rem; font-weight: 600; }
+.pill { display: inline-flex; align-items: center; gap: 0.3rem; border-radius: 9999px; padding: 0.2rem 0.65rem; font-size: 0.72rem; font-weight: 700; }
 
 /* motion */
-@keyframes fade-up { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-.animate-in { animation: fade-up 0.35s ease both; }
+@keyframes fade-up { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.animate-in { animation: fade-up 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 
 @media (prefers-reduced-motion: reduce) {
   .animate-in { animation: none; }
-  * { transition: none !important; }
+  *, *::before, *::after { transition: none !important; animation: none !important; }
 }
