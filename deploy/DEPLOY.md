@@ -1,39 +1,38 @@
-# dmflow — OCI Always-Free deployment runbook
+# dmflow — OCI Always-Free deployment runbook (Vercel → OCI cutover)
 
-Target: run the Next.js 16 app on an Oracle Cloud Always-Free VM behind nginx + Let's Encrypt,
-under pm2. Supabase + Inngest stay hosted. **Run these on the OCI box** (your VSCode remote session).
+Move the live Next.js 16 app from Vercel to an Oracle Cloud Always-Free VM, keeping the
+**same domain `app.douyinshop.in`** behind **Cloudflare (orange-cloud) + Origin Certificate**.
+Supabase + Inngest stay hosted. Because the domain is unchanged, **no webhook/OAuth URLs change.**
 
-> Replace `YOUR_DOMAIN` and `YOUR_USER` throughout. App listens on 127.0.0.1:3000; nginx fronts it.
+Cutover = build everything on the VM, install the origin cert, then flip ONE Cloudflare DNS
+record from `CNAME → Vercel` to `A → <VM IP>` (proxied). Vercel stays as instant rollback.
+
+> **Run these on the OCI box** (your VSCode remote session). Host = `app.douyinshop.in`.
 
 ---
 
-## 0. Detect the OS (commands differ)
+## 0. Detect the OS
 
 ```bash
-cat /etc/os-release | grep ^ID=
+grep ^ID= /etc/os-release
 ```
-- `ol` / `rhel` → use `sudo dnf`, `firewalld`, nginx config in `/etc/nginx/conf.d/`
-- `ubuntu` / `debian` → use `sudo apt`, `ufw`, nginx config in `/etc/nginx/sites-available/`
+- `ol` / `rhel` → `sudo dnf`, `firewalld`, nginx config in `/etc/nginx/conf.d/`
+- `ubuntu` / `debian` → `sudo apt`, `ufw`, nginx config in `/etc/nginx/sites-available/`
 
-## 1. System deps
-
-Node 20 LTS (NodeSource), git, nginx, certbot, pm2.
+## 1. System deps (Node 20 LTS, git, nginx, pm2 — NO certbot)
 
 **Oracle Linux / RHEL:**
 ```bash
 curl -fsSL https://rpm.nodesource.com/setup_20.x | sudo bash -
 sudo dnf install -y nodejs git nginx
-sudo dnf install -y certbot python3-certbot-nginx
 sudo npm i -g pm2
 ```
-
 **Ubuntu / Debian:**
 ```bash
 curl -fsSL https://deb.nodesource.com/setup_20.x | sudo bash -
-sudo apt-get install -y nodejs git nginx certbot python3-certbot-nginx
+sudo apt-get install -y nodejs git nginx
 sudo npm i -g pm2
 ```
-
 Verify: `node -v` (>= 20), `nginx -v`, `pm2 -v`.
 
 ## 2. Clone + build
@@ -44,16 +43,15 @@ git clone https://github.com/YOUR_GH/dmflow.git
 cd dmflow
 npm ci
 
-# Create the REAL secrets file (NOT committed). Copy from example and fill in:
+# Real secrets — copy from Vercel's env (Vercel dashboard → Settings → Environment Variables).
 cp .env.local.example .env.local
-nano .env.local   # paste real Supabase/Meta/Inngest/Razorpay values
-#   set NEXT_PUBLIC_APP_URL=https://YOUR_DOMAIN
+nano .env.local
+#   Fill EVERY key with the SAME values currently in Vercel.
+#   NEXT_PUBLIC_APP_URL=https://app.douyinshop.in   (unchanged)
 
 npm run build
 ```
-
-> ARM (Ampere A1) note: build can be memory-hungry. If the build is OOM-killed,
-> add swap first:
+> **ARM (Ampere A1) build OOM?** Add swap first:
 > ```bash
 > sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
 > echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
@@ -64,65 +62,92 @@ npm run build
 ```bash
 pm2 start deploy/ecosystem.config.cjs
 pm2 save
-pm2 startup    # run the command it prints, to survive reboot
+pm2 startup        # run the command it prints (survive reboot)
 curl -I http://127.0.0.1:3000   # expect 200/307
 ```
 
-## 4. nginx reverse proxy
+## 4. Install the Cloudflare Origin Certificate
+
+In **Cloudflare dashboard → SSL/TLS → Origin Server → Create Certificate**
+(hostnames `app.douyinshop.in` + `*.douyinshop.in`, 15-yr). Copy the cert + key, then on the VM:
+```bash
+sudo mkdir -p /etc/ssl/cloudflare
+sudo nano /etc/ssl/cloudflare/origin.pem   # paste the certificate
+sudo nano /etc/ssl/cloudflare/origin.key   # paste the private key
+sudo chmod 600 /etc/ssl/cloudflare/origin.key
+```
+
+## 5. nginx reverse proxy
 
 ```bash
 # Oracle Linux/RHEL:
 sudo cp deploy/nginx-dmflow.conf /etc/nginx/conf.d/dmflow.conf
-sudo sed -i 's/YOUR_DOMAIN/your.actual.domain/' /etc/nginx/conf.d/dmflow.conf
-# Ubuntu: copy to sites-available + symlink to sites-enabled, then:
+# Ubuntu: copy to /etc/nginx/sites-available/dmflow and symlink into sites-enabled/
 sudo nginx -t && sudo systemctl enable --now nginx && sudo systemctl reload nginx
 ```
 
-## 5. Open BOTH firewalls  ⚠️ the #1 OCI gotcha
+## 6. Open the firewalls  ⚠️ #1 OCI gotcha (TWO layers)
 
-**(a) Instance firewall** — Oracle Linux blocks everything but SSH by default:
+**(a) Instance firewall** — Oracle Linux blocks all but SSH by default:
 ```bash
 # firewalld (Oracle Linux/RHEL):
 sudo firewall-cmd --permanent --add-service=http --add-service=https
 sudo firewall-cmd --reload
 # ufw (Ubuntu):  sudo ufw allow 80,443/tcp && sudo ufw reload
 ```
+**(b) VCN Security List / NSG** (OCI Console, not on the box): subnet → Security List →
+add Ingress `0.0.0.0/0` TCP **80** and **443**.
 
-**(b) VCN Security List / NSG** — in the OCI Console (this is NOT on the box):
-- VCN → your subnet → Security List → add Ingress rules:
-  - Source `0.0.0.0/0`, TCP, dest port **80**
-  - Source `0.0.0.0/0`, TCP, dest port **443**
+> Hardening (optional, recommended): since only Cloudflare should reach the origin, later
+> restrict 80/443 to Cloudflare's IP ranges (https://www.cloudflare.com/ips/) instead of 0.0.0.0/0.
 
-Test from your laptop: `curl -I http://YOUR_DOMAIN` should now reach nginx.
+## 7. Pre-cutover validation (while DNS still points at Vercel)
 
-## 6. Domain + TLS
-
-Point DNS first: an **A record** `YOUR_DOMAIN -> <VM public IP>` (get IP from OCI console).
-Wait for it to resolve (`dig +short YOUR_DOMAIN`), then:
-```bash
-sudo certbot --nginx -d YOUR_DOMAIN
+Test the VM directly without touching DNS — add a temporary hosts entry on your **laptop**:
 ```
-certbot edits the nginx config to add 443 + auto-redirect, and sets up renewal.
-Verify: `curl -I https://YOUR_DOMAIN` → 200, and renewal timer `systemctl status certbot.timer`.
+<VM_PUBLIC_IP>  app.douyinshop.in
+```
+Browse https://app.douyinshop.in — you'll hit the VM (cert is CF-origin, so use a CF-trusted
+path or accept the warning; the point is to confirm the app renders + logs in). Remove the
+hosts line when done. Fix anything broken BEFORE the real cutover.
 
-## 7. Rewire external services to the new HTTPS URL
+## 8. Cutover (Cloudflare DNS)
 
-These live in dashboards / `.env.local`, not in code:
+1. Cloudflare → SSL/TLS → Overview → set mode to **Full (strict)**. Enable **Always Use HTTPS**.
+2. Cloudflare → DNS → edit the `app` record:
+   - Change **CNAME → cname.vercel-dns.com**  to  **A → `<VM_PUBLIC_IP>`**
+   - Proxy status: **Proxied (orange cloud)**  ← hides VM IP, enables edge TLS
+   - TTL stays Auto/300.
+3. Propagation is near-instant for proxied records. Verify:
+   ```bash
+   curl -I https://app.douyinshop.in            # 200, served via the VM now
+   curl -sI https://app.douyinshop.in | grep -i server   # 'cloudflare'
+   ```
+4. Smoke test the live app: log in, trigger an Instagram webhook event, a test payment,
+   and confirm Inngest functions still fire.
 
-- **.env.local** → `NEXT_PUBLIC_APP_URL=https://YOUR_DOMAIN`, then `pm2 restart dmflow`.
-- **Meta App dashboard** → Webhooks: callback URL `https://YOUR_DOMAIN/api/webhooks/instagram`,
-  verify token = `META_WEBHOOK_VERIFY_TOKEN`. Re-trigger the verification handshake.
-- **Meta** → Instagram OAuth valid redirect URI: `https://YOUR_DOMAIN/api/instagram/callback`
-  (and Supabase auth callback `https://YOUR_DOMAIN/auth/callback` if used).
-- **Razorpay dashboard** → webhook URL to the new domain (whatever route handles it).
-- **Inngest** → app URL / sync `https://YOUR_DOMAIN/api/inngest` (re-sync after deploy).
+**Rollback (any time):** flip the `app` record back to `CNAME → cname.vercel-dns.com`. Vercel
+is untouched and resumes instantly.
 
-## 8. Redeploy later
+## 9. Post-cutover
 
+- **Inngest**: URL unchanged, but re-sync the app in the Inngest dashboard so it re-registers
+  functions from the new origin (`https://app.douyinshop.in/api/inngest`).
+- **Meta / Razorpay**: nothing to change — same URLs. Just confirm a live event succeeds.
+- Leave Vercel deployment up ~48h as rollback, then remove the domain from the Vercel project.
+
+## 10. Redeploy later
 ```bash
 cd ~/dmflow && git pull && npm ci && npm run build && pm2 restart dmflow
 ```
 
-## Media → OCI Object Storage (keeps Supabase egress near zero)
-Supabase free tier = 5 GB egress/mo. OCI Always-Free Object Storage = 10 GB + 10 TB/mo egress.
-Store/serve Instagram media from an OCI bucket instead of Supabase Storage. (Follow-up task.)
+---
+
+### ⚠️ Cloudflare free-proxy 100s timeout
+CF free tier drops origin requests after ~100s (524 error). dmflow's Inngest/webhook handlers
+should respond fast (Inngest runs steps out-of-band), so this is normally fine. If any route
+legitimately runs long, keep it off the proxied path or return early + process async.
+
+### Media → OCI Object Storage (keeps Supabase egress near zero — follow-up)
+Supabase free = 5 GB egress/mo; OCI Always-Free Object Storage = 10 GB + 10 TB/mo egress.
+Serve Instagram media from an OCI bucket instead of Supabase Storage.
