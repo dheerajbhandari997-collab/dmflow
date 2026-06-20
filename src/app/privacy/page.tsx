@@ -2,9 +2,9 @@ export const metadata = { title: "Privacy Policy · DMFlow" };
 
 export default function PrivacyPage() {
   return (
-    <main className="mx-auto max-w-2xl px-6 py-16 text-neutral-800">
+    <main className="mx-auto max-w-2xl px-6 py-16 text-dim">
       <h1 className="text-3xl font-bold">Privacy Policy</h1>
-      <p className="mt-2 text-sm text-neutral-500">Last updated: {new Date().getFullYear()}</p>
+      <p className="mt-2 text-sm text-dim">Last updated: {new Date().getFullYear()}</p>
 
       <section className="mt-8 space-y-4 text-sm leading-relaxed">
         <p>
@@ -33,7 +33,7 @@ export default function PrivacyPage() {
         <p>
           You can disconnect an Instagram account or delete your workspace at any time, which removes
           the associated tokens and data. To request deletion, see our{" "}
-          <a href="/data-deletion" className="text-indigo-600 underline">data deletion page</a> or
+          <a href="/data-deletion" className="text-accent underline">data deletion page</a> or
           email the address below.
         </p>
 

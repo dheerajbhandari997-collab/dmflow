@@ -2,9 +2,9 @@ export const metadata = { title: "Terms of Service · DMFlow" };
 
 export default function TermsPage() {
   return (
-    <main className="mx-auto max-w-2xl px-6 py-16 text-neutral-800">
+    <main className="mx-auto max-w-2xl px-6 py-16 text-dim">
       <h1 className="text-3xl font-bold">Terms of Service</h1>
-      <p className="mt-2 text-sm text-neutral-500">Last updated: {new Date().getFullYear()}</p>
+      <p className="mt-2 text-sm text-dim">Last updated: {new Date().getFullYear()}</p>
       <section className="mt-8 space-y-4 text-sm leading-relaxed">
         <p>
           By using DMFlow you agree to use it only with Instagram accounts you own or are authorized

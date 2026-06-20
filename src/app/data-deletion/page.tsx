@@ -2,7 +2,7 @@ export const metadata = { title: "Data Deletion · DMFlow" };
 
 export default function DataDeletionPage() {
   return (
-    <main className="mx-auto max-w-2xl px-6 py-16 text-neutral-800">
+    <main className="mx-auto max-w-2xl px-6 py-16 text-dim">
       <h1 className="text-3xl font-bold">Data Deletion</h1>
       <section className="mt-8 space-y-4 text-sm leading-relaxed">
         <p>You can delete the data DMFlow holds about you at any time:</p>
