@@ -4,7 +4,7 @@ import { requireOrg } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { decrypt } from "@/lib/crypto";
-import { inngest } from "@/lib/inngest/client";
+import { commentQueue, type CommentJob } from "@/lib/queue/queues";
 import { getMediaComments, getRecentMediaIds } from "@/lib/instagram";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -32,12 +32,12 @@ export async function runOnExisting(formData: FormData) {
     trig?.media_scope === "specific" && trig.media_id ? [trig.media_id] : await getRecentMediaIds(token, 10);
 
   const cutoff = Date.now() - 7 * 86_400_000;
-  const events: { name: string; data: Record<string, unknown> }[] = [];
+  const jobs: { name: string; data: CommentJob; opts: { jobId: string } }[] = [];
   for (const mid of mediaIds) {
     for (const c of await getMediaComments(mid, token)) {
       if (c.timestamp && new Date(c.timestamp).getTime() < cutoff) continue;
-      events.push({
-        name: "ig/comment.received",
+      jobs.push({
+        name: "comment",
         data: {
           igUserId: acct.ig_user_id,
           commentId: c.id,
@@ -46,12 +46,13 @@ export async function runOnExisting(formData: FormData) {
           fromUsername: c.username ?? c.from?.username ?? null,
           mediaId: mid,
         },
+        opts: { jobId: `c:${c.id}` }, // dedupe vs live webhook jobs
       });
     }
   }
-  if (events.length) await inngest.send(events);
+  if (jobs.length) await commentQueue.addBulk(jobs);
   revalidatePath("/dashboard/automations");
-  redirect(`/dashboard/automations?ran=${events.length}`);
+  redirect(`/dashboard/automations?ran=${jobs.length}`);
 }
 
 // Upload a card image to Supabase Storage; returns its public URL.

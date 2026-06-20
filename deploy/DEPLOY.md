@@ -138,8 +138,18 @@ is untouched and resumes instantly.
 
 ## 10. Redeploy later
 ```bash
-cd ~/dmflow && git pull && npm ci && npm run build && pm2 restart dmflow
+cd ~/dmflow && git pull && npm ci && npm run build && pm2 restart all
 ```
+`pm2 restart all` covers BOTH the web app (`dmflow`) and the BullMQ worker
+(`dmflow-worker`). The worker runs `node --env-file=.env.local --import tsx src/worker.ts`.
+
+### Background jobs: Redis + BullMQ (self-hosted, replaces Inngest)
+Job orchestration runs on a local **Redis** (`bind 127.0.0.1`, `appendonly yes`,
+`maxmemory 2gb` / `noeviction`) + **BullMQ** worker on this box — no external job service.
+Queues: `comment`, `postback`, `reminder` (12h delayed), `maintenance` (daily token refresh).
+- Worker logs: `pm2 logs dmflow-worker`
+- Queue depth: `redis-cli zcard bull:comment:completed` (or `:failed`, `llen bull:comment:wait`)
+- Redis must be up before the worker: `sudo systemctl enable --now redis`
 
 ---
 

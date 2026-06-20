@@ -1,6 +1,6 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { verifySignature } from "@/lib/instagram";
-import { inngest } from "@/lib/inngest/client";
+import { commentQueue, postbackQueue, type CommentJob, type PostbackJob } from "@/lib/queue/queues";
 import { NextResponse } from "next/server";
 
 type CommentChange = {
@@ -33,8 +33,7 @@ export async function GET(request: Request) {
   return new Response("Forbidden", { status: 403 });
 }
 
-// Inbound comment events. Verify signature, store raw, ack fast.
-// (Phase 2 will emit an Inngest event here to run the comment→DM pipeline.)
+// Inbound comment + postback events. Verify signature, store raw, enqueue, ack fast.
 export async function POST(request: Request) {
   const raw = await request.text();
   if (!verifySignature(raw, request.headers.get("x-hub-signature-256"))) {
@@ -50,39 +49,43 @@ export async function POST(request: Request) {
   const admin = createAdminClient();
   await admin.from("events_raw").insert({ payload });
 
-  // Normalize → pipeline events: comments (changes) + postbacks (messaging).
+  // Normalize → enqueue: comments (changes) + postbacks (messaging).
   const body = payload as WebhookBody;
-  const events: { name: string; data: Record<string, unknown> }[] = [];
+  const comments: CommentJob[] = [];
+  const postbacks: PostbackJob[] = [];
   for (const entry of body.entry ?? []) {
     const igUserId = entry.id;
     if (!igUserId) continue;
 
     for (const change of entry.changes ?? []) {
-      if (change.field !== "comments" || !change.value?.id) continue;
       const v = change.value;
-      events.push({
-        name: "ig/comment.received",
-        data: {
-          igUserId,
-          commentId: v.id,
-          text: v.text ?? "",
-          fromId: v.from?.id ?? "",
-          fromUsername: v.from?.username ?? null,
-          mediaId: v.media?.id ?? "",
-        },
+      if (change.field !== "comments" || !v?.id) continue;
+      comments.push({
+        igUserId,
+        commentId: v.id,
+        text: v.text ?? "",
+        fromId: v.from?.id ?? "",
+        fromUsername: v.from?.username ?? null,
+        mediaId: v.media?.id ?? "",
       });
     }
 
     for (const m of entry.messaging ?? []) {
       if (m.postback?.payload && m.sender?.id) {
-        events.push({
-          name: "ig/postback.received",
-          data: { igUserId, senderId: m.sender.id, payload: m.postback.payload },
-        });
+        postbacks.push({ igUserId, senderId: m.sender.id, payload: m.postback.payload });
       }
     }
   }
-  if (events.length) await inngest.send(events);
+
+  // Dedupe comment jobs by commentId so retries/duplicate webhooks collapse to one job.
+  if (comments.length) {
+    await commentQueue.addBulk(
+      comments.map((data) => ({ name: "comment", data, opts: { jobId: `c:${data.commentId}` } }))
+    );
+  }
+  if (postbacks.length) {
+    await postbackQueue.addBulk(postbacks.map((data) => ({ name: "postback", data })));
+  }
 
   return NextResponse.json({ ok: true });
 }
