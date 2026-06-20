@@ -143,6 +143,32 @@ export async function replyToComment(commentId: string, token: string, message: 
   return res.json();
 }
 
+export type IGComment = {
+  id: string;
+  text?: string;
+  username?: string;
+  timestamp?: string;
+  from?: { id?: string; username?: string };
+};
+
+// Existing comments on a media (for "run on existing comments").
+export async function getMediaComments(mediaId: string, token: string): Promise<IGComment[]> {
+  const p = new URLSearchParams({ fields: "id,text,username,timestamp,from", access_token: token });
+  const res = await fetch(`${GRAPH}/${VERSION}/${mediaId}/comments?${p.toString()}`);
+  if (!res.ok) return [];
+  const json = await res.json();
+  return (json.data ?? []) as IGComment[];
+}
+
+// Recent media ids for the connected account.
+export async function getRecentMediaIds(token: string, limit = 10): Promise<string[]> {
+  const p = new URLSearchParams({ fields: "id", limit: String(limit), access_token: token });
+  const res = await fetch(`${GRAPH}/${VERSION}/me/media?${p.toString()}`);
+  if (!res.ok) return [];
+  const json = await res.json();
+  return ((json.data ?? []) as { id: string }[]).map((m) => m.id);
+}
+
 // Verify Meta webhook payload signature (X-Hub-Signature-256: sha256=<hmac>).
 export function verifySignature(rawBody: string, signatureHeader: string | null): boolean {
   if (!signatureHeader || !APP_SECRET) return false;

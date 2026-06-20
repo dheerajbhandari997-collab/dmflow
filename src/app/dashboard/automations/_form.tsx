@@ -241,13 +241,14 @@ export function AutomationForm({
                   {c.buttons.map((b, bi) => (
                     <div key={bi} className="space-y-1.5 rounded-xl border border-border bg-surface/40 p-2">
                       <div className="flex items-center gap-1.5">
-                        <input value={b.label} onChange={(e) => setBtn(ci, bi, { label: e.target.value })} className="input flex-1" placeholder="Button label" />
-                        <select value={b.kind} onChange={(e) => setBtn(ci, bi, { kind: e.target.value as "url" | "reply" })} className="input w-[88px] flex-none">
+                        <span className="text-xs font-medium text-dim">Button {bi + 1}</span>
+                        <select value={b.kind} onChange={(e) => setBtn(ci, bi, { kind: e.target.value as "url" | "reply" })} className="input ml-auto w-[92px] flex-none">
                           <option value="url">Link</option>
                           <option value="reply">Reply</option>
                         </select>
                         <button type="button" onClick={() => removeBtn(ci, bi)} aria-label="Remove button" className="flex h-8 w-8 flex-none items-center justify-center rounded-lg text-danger hover:bg-danger/10">×</button>
                       </div>
+                      <input value={b.label} onChange={(e) => setBtn(ci, bi, { label: e.target.value })} className="input w-full" placeholder="Button label (e.g. Shop now)" />
                       <input value={b.value} onChange={(e) => setBtn(ci, bi, { value: e.target.value })} className="input w-full" placeholder={b.kind === "url" ? "https://your-link.com" : "Reply text to send"} />
                     </div>
                   ))}

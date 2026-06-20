@@ -3,8 +3,56 @@
 import { requireOrg } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { decrypt } from "@/lib/crypto";
+import { inngest } from "@/lib/inngest/client";
+import { getMediaComments, getRecentMediaIds } from "@/lib/instagram";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
+
+// Run an automation against EXISTING comments (within the 7-day private-reply window).
+// Reuses the live pipeline via Inngest events, so keyword match, per-user-per-post
+// dedupe and rate limits all still apply.
+export async function runOnExisting(formData: FormData) {
+  await requireOrg();
+  const id = String(formData.get("id") ?? "");
+  if (!id) redirect("/dashboard/automations");
+
+  const admin = createAdminClient();
+  const { data: auto } = await admin
+    .from("automations")
+    .select("id, triggers(media_scope, media_id), instagram_accounts(ig_user_id, access_token_enc)")
+    .eq("id", id)
+    .maybeSingle();
+  const acct = (auto?.instagram_accounts as unknown as { ig_user_id: string; access_token_enc: string } | null) ?? null;
+  if (!acct?.access_token_enc) redirect("/dashboard/automations");
+
+  const token = decrypt(acct.access_token_enc);
+  const trig = (auto?.triggers as unknown as { media_scope: string; media_id: string | null }[])?.[0];
+  const mediaIds =
+    trig?.media_scope === "specific" && trig.media_id ? [trig.media_id] : await getRecentMediaIds(token, 10);
+
+  const cutoff = Date.now() - 7 * 86_400_000;
+  const events: { name: string; data: Record<string, unknown> }[] = [];
+  for (const mid of mediaIds) {
+    for (const c of await getMediaComments(mid, token)) {
+      if (c.timestamp && new Date(c.timestamp).getTime() < cutoff) continue;
+      events.push({
+        name: "ig/comment.received",
+        data: {
+          igUserId: acct.ig_user_id,
+          commentId: c.id,
+          text: c.text ?? "",
+          fromId: c.from?.id ?? "",
+          fromUsername: c.username ?? c.from?.username ?? null,
+          mediaId: mid,
+        },
+      });
+    }
+  }
+  if (events.length) await inngest.send(events);
+  revalidatePath("/dashboard/automations");
+  redirect(`/dashboard/automations?ran=${events.length}`);
+}
 
 // Upload a card image to Supabase Storage; returns its public URL.
 export async function uploadCardImage(formData: FormData): Promise<{ url?: string; error?: string }> {

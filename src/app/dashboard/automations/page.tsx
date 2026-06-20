@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requireOrg } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { toggleStatus, deleteAutomation } from "./actions";
+import { RunButton } from "./_run";
 
 type Row = {
   id: string;
@@ -11,8 +12,13 @@ type Row = {
   triggers: { keyword_mode: string; keywords: string[] }[];
 };
 
-export default async function AutomationsPage() {
+export default async function AutomationsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ ran?: string }>;
+}) {
   await requireOrg();
+  const { ran } = await searchParams;
   const supabase = await createClient();
   const { data } = await supabase
     .from("automations")
@@ -26,6 +32,12 @@ export default async function AutomationsPage() {
         <h1 className="text-2xl font-bold">Automations</h1>
         <Link href="/dashboard/automations/new" className="btn btn-primary">+ New</Link>
       </div>
+
+      {ran !== undefined && (
+        <p className="mt-4 rounded-lg border border-accent/30 bg-accent/10 px-3 py-2 text-sm text-accent">
+          Queued {ran} recent comment{ran === "1" ? "" : "s"} for processing — matching ones get a DM shortly.
+        </p>
+      )}
 
       <div className="mt-6 space-y-3">
         {rows.length === 0 && (
@@ -52,6 +64,7 @@ export default async function AutomationsPage() {
                 <span className={`pill ${a.status === "active" ? "bg-success/15 text-success" : "bg-surface-2 text-dim"}`}>
                   {a.status}
                 </span>
+                {a.status === "active" && <RunButton id={a.id} />}
                 <Link href={`/dashboard/automations/${a.id}/edit`} className="btn btn-ghost px-3 py-1.5 text-xs">Edit</Link>
                 <form action={toggleStatus}>
                   <input type="hidden" name="id" value={a.id} />
