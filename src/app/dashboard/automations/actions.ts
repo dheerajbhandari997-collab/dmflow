@@ -46,7 +46,7 @@ export async function runOnExisting(formData: FormData) {
           fromUsername: c.username ?? c.from?.username ?? null,
           mediaId: mid,
         },
-        opts: { jobId: `c:${c.id}` }, // dedupe vs live webhook jobs
+        opts: { jobId: `c_${c.id}` }, // dedupe vs live webhook jobs (':' is illegal in BullMQ jobId)
       });
     }
   }

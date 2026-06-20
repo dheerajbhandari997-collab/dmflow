@@ -80,7 +80,7 @@ export async function POST(request: Request) {
   // Dedupe comment jobs by commentId so retries/duplicate webhooks collapse to one job.
   if (comments.length) {
     await commentQueue.addBulk(
-      comments.map((data) => ({ name: "comment", data, opts: { jobId: `c:${data.commentId}` } }))
+      comments.map((data) => ({ name: "comment", data, opts: { jobId: `c_${data.commentId}` } }))
     );
   }
   if (postbacks.length) {
