@@ -27,6 +27,17 @@ function missingOptionalTemplateColumn(error: SupabaseError) {
   return error?.code === "42703";
 }
 
+// Insert a message_log row; degrade gracefully if dedupe columns aren't migrated yet.
+async function logMessage(admin: ReturnType<typeof createAdminClient>, row: Record<string, unknown>) {
+  const res = await admin.from("message_log").insert(row);
+  if ((res.error as SupabaseError)?.code === "42703") {
+    const base = { ...row };
+    delete base.commenter_id;
+    delete base.media_id;
+    await admin.from("message_log").insert(base);
+  }
+}
+
 async function loadActiveAutomations(admin: ReturnType<typeof createAdminClient>, accountId: string) {
   const withCards = await admin
     .from("automations")
@@ -62,7 +73,12 @@ async function loadActiveAutomations(admin: ReturnType<typeof createAdminClient>
 
 // Comment → DM pipeline. Idempotent (one DM per comment), rate-limited, opt-out aware.
 export const processComment = inngest.createFunction(
-  { id: "process-comment", concurrency: { limit: 10 }, triggers: [{ event: "ig/comment.received" }] },
+  {
+    id: "process-comment",
+    concurrency: { limit: 10 },
+    throttle: { limit: 2, period: "1s", key: "event.data.igUserId" }, // IG cap: ~2 msg calls/sec/account
+    triggers: [{ event: "ig/comment.received" }],
+  },
   async ({ event }) => {
     const { igUserId, commentId, text, fromId, fromUsername, mediaId } = event.data as CommentEventData;
     const admin = createAdminClient();
@@ -82,6 +98,16 @@ export const processComment = inngest.createFunction(
     const { data: existing } = await admin.from("message_log").select("id").eq("comment_id", commentId).maybeSingle();
     if (existing) return { skipped: "duplicate" };
 
+    // Per-user-per-post: don't DM the same person twice for the same post.
+    const prior = await admin
+      .from("message_log")
+      .select("id")
+      .eq("commenter_id", fromId)
+      .eq("media_id", mediaId)
+      .eq("status", "sent")
+      .maybeSingle();
+    if (!prior.error && prior.data) return { skipped: "already_sent_for_post" };
+
     // Active automations for this account, with their trigger + template.
     const autos = await loadActiveAutomations(admin, account.id);
     const match = autos.find((a) => {
@@ -98,7 +124,7 @@ export const processComment = inngest.createFunction(
       .eq("commenter_id", fromId)
       .maybeSingle();
     if (contact?.opted_out) {
-      await admin.from("message_log").insert({ org_id: match.org_id, automation_id: match.id, comment_id: commentId, status: "skipped", error: "opted_out" });
+      await logMessage(admin, { org_id: match.org_id, automation_id: match.id, comment_id: commentId, commenter_id: fromId, media_id: mediaId, status: "skipped", error: "opted_out" });
       return { skipped: "opted_out" };
     }
 
@@ -111,7 +137,7 @@ export const processComment = inngest.createFunction(
       .eq("status", "sent")
       .gte("sent_at", since);
     if ((count ?? 0) >= HOURLY_LIMIT) {
-      await admin.from("message_log").insert({ org_id: match.org_id, automation_id: match.id, comment_id: commentId, status: "skipped", error: "rate_limited" });
+      await logMessage(admin, { org_id: match.org_id, automation_id: match.id, comment_id: commentId, commenter_id: fromId, media_id: mediaId, status: "skipped", error: "rate_limited" });
       return { skipped: "rate_limited" };
     }
 
@@ -130,7 +156,7 @@ export const processComment = inngest.createFunction(
       if (template.public_reply_text) {
         await replyToComment(commentId, token, template.public_reply_text).catch(() => {});
       }
-      await admin.from("message_log").insert({ org_id: match.org_id, automation_id: match.id, comment_id: commentId, status: "sent" });
+      await logMessage(admin, { org_id: match.org_id, automation_id: match.id, comment_id: commentId, commenter_id: fromId, media_id: mediaId, status: "sent" });
       await admin
         .from("contacts")
         .upsert(
@@ -139,7 +165,7 @@ export const processComment = inngest.createFunction(
         );
       return { sent: true };
     } catch (e) {
-      await admin.from("message_log").insert({ org_id: match.org_id, automation_id: match.id, comment_id: commentId, status: "failed", error: String(e) });
+      await logMessage(admin, { org_id: match.org_id, automation_id: match.id, comment_id: commentId, commenter_id: fromId, media_id: mediaId, status: "failed", error: String(e) });
       throw e; // let Inngest retry transient failures
     }
   }
