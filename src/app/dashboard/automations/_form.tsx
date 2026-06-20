@@ -7,7 +7,7 @@ import { uploadCardImage } from "./actions";
 import { SubmitButton } from "@/app/_components/submit-button";
 
 type Account = { id: string; username: string | null; ig_user_id: string };
-type Button = { label: string; url?: string; reply?: string };
+type Button = { label: string; url?: string; reply?: string; remind?: boolean };
 export type CardDefault = { title?: string; image_url?: string | null; buttons?: Button[] };
 
 export type AutomationDefaults = {
@@ -24,7 +24,7 @@ export type AutomationDefaults = {
   cards?: CardDefault[];
 };
 
-type BtnState = { label: string; kind: "url" | "reply"; value: string };
+type BtnState = { label: string; kind: "url" | "reply" | "remind"; value: string };
 type CardState = { title: string; image_url: string; uploading: boolean; buttons: BtnState[] };
 
 function toCardState(c?: CardDefault): CardState {
@@ -34,7 +34,7 @@ function toCardState(c?: CardDefault): CardState {
     uploading: false,
     buttons: (c?.buttons ?? []).map((b) => ({
       label: b.label,
-      kind: b.url ? "url" : "reply",
+      kind: b.url ? "url" : b.reply ? "reply" : "remind",
       value: b.url ?? b.reply ?? "",
     })),
   };
@@ -106,8 +106,14 @@ export function AutomationForm({
     title: c.title,
     image_url: c.image_url || null,
     buttons: c.buttons
-      .filter((b) => b.label.trim() && b.value.trim())
-      .map((b) => (b.kind === "url" ? { label: b.label, url: b.value } : { label: b.label, reply: b.value })),
+      .filter((b) => b.label.trim() && (b.kind === "remind" || b.value.trim()))
+      .map((b) =>
+        b.kind === "url"
+          ? { label: b.label, url: b.value }
+          : b.kind === "reply"
+          ? { label: b.label, reply: b.value }
+          : { label: b.label, remind: true }
+      ),
   }));
 
   return (
@@ -243,14 +249,20 @@ export function AutomationForm({
                     <div key={bi} className="space-y-1.5 rounded-xl border border-border bg-surface/40 p-2">
                       <div className="flex items-center gap-1.5">
                         <span className="text-xs font-medium text-dim">Button {bi + 1}</span>
-                        <select value={b.kind} onChange={(e) => setBtn(ci, bi, { kind: e.target.value as "url" | "reply" })} className="input ml-auto w-[92px] flex-none">
+                        <select value={b.kind} onChange={(e) => setBtn(ci, bi, { kind: e.target.value as "url" | "reply" | "remind" })} className="input ml-auto w-[100px] flex-none">
                           <option value="url">Link</option>
                           <option value="reply">Reply</option>
+                          <option value="remind">Remind (12h)</option>
                         </select>
                         <button type="button" onClick={() => removeBtn(ci, bi)} aria-label="Remove button" className="flex h-8 w-8 flex-none items-center justify-center rounded-lg text-danger hover:bg-danger/10">×</button>
                       </div>
-                      <input value={b.label} onChange={(e) => setBtn(ci, bi, { label: e.target.value })} className="input w-full" placeholder="Button label (e.g. Shop now)" />
-                      <input value={b.value} onChange={(e) => setBtn(ci, bi, { value: e.target.value })} className="input w-full" placeholder={b.kind === "url" ? "https://your-link.com" : "Reply text to send"} />
+                      <input value={b.label} onChange={(e) => setBtn(ci, bi, { label: e.target.value })} className="input w-full" placeholder="Button label (e.g. Remind me)" />
+                      {b.kind !== "remind" && (
+                        <input value={b.value} onChange={(e) => setBtn(ci, bi, { value: e.target.value })} className="input w-full" placeholder={b.kind === "url" ? "https://your-link.com" : "Reply text to send"} />
+                      )}
+                      {b.kind === "remind" && (
+                        <p className="text-xs text-dim">Will send a reminder DM in 12 hours</p>
+                      )}
                     </div>
                   ))}
                   {c.buttons.length < 3 && <button type="button" onClick={() => addBtn(ci)} className="text-xs font-medium text-accent hover:underline">+ Add button</button>}
@@ -293,11 +305,15 @@ export function AutomationForm({
                   {c.title && <div className="whitespace-pre-wrap">{c.title}</div>}
                   {c.buttons.length > 0 && (
                     <div className="mt-2 space-y-1.5">
-                      {c.buttons.map((b, j) => (
-                        <div key={j} className="rounded-lg border border-border bg-surface px-3 py-1.5 text-center text-xs font-semibold">
-                          {b.label || "Button"} {"url" in b ? "↗" : ""}
-                        </div>
-                      ))}
+                      {c.buttons.map((b, j) => {
+                        const isUrl = "url" in b;
+                        const isRemind = "remind" in b;
+                        return (
+                          <div key={j} className="rounded-lg border border-border bg-surface px-3 py-1.5 text-center text-xs font-semibold">
+                            {b.label || "Button"} {isUrl ? "↗" : isRemind ? "⏰" : ""}
+                          </div>
+                        );
+                      })}
                     </div>
                   )}
                 </div>

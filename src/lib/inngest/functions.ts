@@ -16,7 +16,7 @@ const HOURLY_LIMIT = 200; // Meta cap: 200 messages/hour/account
 type Trigger = { media_scope: MediaScope; media_id: string | null; keyword_mode: KeywordMode; keywords: string[] };
 type Template = {
   body: string;
-  buttons: { label: string; url?: string; reply?: string }[];
+  buttons: { label: string; url?: string; reply?: string; remind?: boolean }[];
   public_reply_text: string | null;
   image_url?: string | null;
   cards?: Card[] | null;
@@ -149,10 +149,17 @@ export const processComment = inngest.createFunction(
     if (!template) return { skipped: "no_template" };
     const token = decrypt(account.access_token_enc as string);
     // Prefer the multi-card carousel; fall back to a single card from legacy fields.
-    const cards: Card[] =
+    let cards: Card[] =
       template.cards && template.cards.length
         ? template.cards
         : [{ title: template.body, image_url: template.image_url, buttons: template.buttons ?? [] }];
+    // Convert remind buttons to postback payloads.
+    cards = cards.map((c) => ({
+      ...c,
+      buttons: (c.buttons ?? []).map((b) =>
+        b.remind ? { label: b.label, payload: `remind:${match.id}` } : b
+      ),
+    }));
 
     try {
       if (template.opening_message) {
@@ -254,6 +261,65 @@ export const processPostback = inngest.createFunction(
       return { sent: true };
     }
 
+    // Remind button → schedule a 12-hour follow-up DM via delayed function.
+    if (payload.startsWith("remind:")) {
+      const automationId = payload.slice("remind:".length).trim();
+      if (!automationId) return { skipped: "empty" };
+      // Schedule reminder to fire in 12 hours.
+      await inngest.send({
+        name: "ig/reminder.send",
+        data: { igUserId, senderId, automationId },
+        delay: 12 * 60 * 60, // 12 hours in seconds
+      });
+      return { scheduled: true };
+    }
+
     return { skipped: "unknown_payload" };
+  }
+);
+
+// Delayed 12-hour reminder: re-send the automation's cards to the user.
+export const sendReminder = inngest.createFunction(
+  { id: "send-reminder", triggers: [{ event: "ig/reminder.send" }] },
+  async ({ event }) => {
+    const { igUserId, senderId, automationId } = event.data as Record<string, string>;
+    const admin = createAdminClient();
+
+    // Fetch the automation's template + cards.
+    const { data: tmpl } = await admin
+      .from("dm_templates")
+      .select("cards, body, image_url, buttons")
+      .eq("automation_id", automationId)
+      .maybeSingle();
+    if (!tmpl) return { skipped: "no_template" };
+
+    // Fetch the account token.
+    const { data: account } = await admin
+      .from("instagram_accounts")
+      .select("access_token_enc")
+      .eq("ig_user_id", igUserId)
+      .maybeSingle();
+    if (!account) return { skipped: "no_account" };
+
+    const token = decrypt(account.access_token_enc as string);
+    const tcards = (tmpl.cards as Card[] | null) ?? [];
+    let cards: Card[] = tcards.length
+      ? tcards
+      : [{ title: tmpl.body as string, image_url: (tmpl.image_url as string | null) ?? null, buttons: (tmpl.buttons as Card["buttons"]) ?? [] }];
+    // Convert remind buttons to postback payloads.
+    cards = cards.map((c) => ({
+      ...c,
+      buttons: (c.buttons ?? []).map((b) =>
+        b.remind ? { label: b.label, payload: `remind:${automationId}` } : b
+      ),
+    }));
+
+    try {
+      await sendCardsToUser(igUserId, token, senderId, cards);
+      return { sent: true };
+    } catch (e) {
+      console.error("Reminder send failed:", e);
+      throw e;
+    }
   }
 );

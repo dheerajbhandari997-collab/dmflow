@@ -8,7 +8,6 @@ type Row = {
   id: string;
   name: string;
   status: "active" | "paused";
-  media_scope: string;
   instagram_accounts: { username: string | null } | null;
   triggers: { keyword_mode: string; keywords: string[] }[];
 };
@@ -23,7 +22,7 @@ export default async function AutomationsPage({
   const supabase = await createClient();
   const { data } = await supabase
     .from("automations")
-    .select("id, name, status, media_scope, instagram_accounts(username), triggers(keyword_mode, keywords)")
+    .select("id, name, status, instagram_accounts(username), triggers(keyword_mode, keywords)")
     .order("created_at", { ascending: false });
   const rows = (data ?? []) as unknown as Row[];
 
@@ -50,7 +49,6 @@ export default async function AutomationsPage({
         {rows.map((a) => {
           const trig = a.triggers?.[0];
           const kw = trig && trig.keyword_mode !== "any" ? trig.keywords.join(", ") : "any comment";
-          const isSinglePost = a.media_scope === "specific";
           return (
             <div key={a.id} className="card flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0 flex-1">
@@ -66,7 +64,7 @@ export default async function AutomationsPage({
                 <span className={`pill ${a.status === "active" ? "bg-success/15 text-success" : "bg-surface-2 text-dim"}`}>
                   {a.status}
                 </span>
-                {a.status === "active" && isSinglePost && <RunButton id={a.id} />}
+                {a.status === "active" && <RunButton id={a.id} />}
                 <Link href={`/dashboard/automations/${a.id}/edit`} className="btn btn-ghost px-3 py-1.5 text-xs">Edit</Link>
                 <form action={toggleStatus}>
                   <input type="hidden" name="id" value={a.id} />
