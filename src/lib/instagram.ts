@@ -63,60 +63,66 @@ export async function getProfile(token: string) {
   return (await res.json()) as { user_id: string; username: string };
 }
 
-// Subscribe the app to this IG account's `comments` webhook events.
+// Subscribe the app to this IG account's webhook events (comments + messages for postbacks).
 export async function subscribeComments(igId: string, token: string) {
-  const p = new URLSearchParams({ subscribed_fields: "comments", access_token: token });
+  const p = new URLSearchParams({ subscribed_fields: "comments,messages", access_token: token });
   const res = await fetch(`${GRAPH}/${VERSION}/${igId}/subscribed_apps?${p.toString()}`, { method: "POST" });
   if (!res.ok) throw new Error(`IG subscribe ${res.status}: ${await res.text()}`);
   return res.json();
 }
 
-type LinkButton = { label: string; url: string };
+// A button is either a link (url) or a quick-reply (reply text sent on tap).
+type LinkButton = { label: string; url?: string; reply?: string };
 
-// Private Reply: send a DM in response to a comment (one per comment, within 7 days).
-// With link buttons, sends a generic template so the links are tappable buttons;
-// otherwise a plain text message.
-export async function sendPrivateReply(
-  igId: string,
-  token: string,
-  commentId: string,
-  text: string,
-  buttons: LinkButton[] = [],
-  imageUrl: string | null = null
-) {
-  const rich = buttons.length > 0 || !!imageUrl;
-  const message = rich
-    ? {
+export type Card = { title?: string; image_url?: string | null; buttons?: LinkButton[] };
+
+// A button → web_url (link) or postback (quick reply that sends `reply:` text on tap).
+function mapButton(b: LinkButton) {
+  return b.url
+    ? { type: "web_url", url: b.url, title: b.label.slice(0, 20) }
+    : { type: "postback", title: b.label.slice(0, 20), payload: `reply:${b.reply ?? ""}` };
+}
+
+function cardToElement(c: Card) {
+  const full = c.title ?? "";
+  const buttons = (c.buttons ?? []).slice(0, 3).map(mapButton);
+  return {
+    title: full.slice(0, 80) || " ", // generic template requires a title
+    ...(full.length > 80 ? { subtitle: full.slice(80, 160) } : {}),
+    ...(c.image_url ? { image_url: c.image_url } : {}),
+    ...(buttons.length ? { buttons } : {}),
+  };
+}
+
+// Private Reply to a comment (one per comment, within 7 days). A single text-only
+// card sends as plain text; anything richer sends a generic-template carousel
+// (image + link/quick-reply buttons, up to 10 cards).
+export async function sendPrivateReply(igId: string, token: string, commentId: string, cards: Card[]) {
+  const usable = cards.filter((c) => (c.title && c.title.trim()) || c.image_url || (c.buttons ?? []).length);
+  const onlyText = usable.length === 1 && !usable[0].image_url && !(usable[0].buttons ?? []).length;
+
+  const message = onlyText
+    ? { text: (usable[0].title ?? "").slice(0, 1000) }
+    : {
         attachment: {
           type: "template",
-          payload: {
-            template_type: "generic",
-            elements: [
-              {
-                // generic template requires a title; blank space = "no text" look
-                title: text.slice(0, 80) || " ",
-                ...(text.length > 80 ? { subtitle: text.slice(80, 160) } : {}),
-                ...(imageUrl ? { image_url: imageUrl } : {}),
-                ...(buttons.length
-                  ? {
-                      buttons: buttons.slice(0, 3).map((b) => ({
-                        type: "web_url",
-                        url: b.url,
-                        title: b.label.slice(0, 20), // button title cap
-                      })),
-                    }
-                  : {}),
-              },
-            ],
-          },
+          payload: { template_type: "generic", elements: usable.slice(0, 10).map(cardToElement) },
         },
-      }
-    : { text };
+      };
 
+  return igSend(igId, token, { recipient: { comment_id: commentId }, message });
+}
+
+// Normal DM to a user id (within the 24h window — e.g. after a postback tap).
+export async function sendMessage(igId: string, token: string, recipientId: string, text: string) {
+  return igSend(igId, token, { recipient: { id: recipientId }, message: { text: text.slice(0, 1000) } });
+}
+
+async function igSend(igId: string, token: string, payload: unknown) {
   const res = await fetch(`${GRAPH}/${VERSION}/${igId}/messages?access_token=${encodeURIComponent(token)}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ recipient: { comment_id: commentId }, message }),
+    body: JSON.stringify(payload),
   });
   const json = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(`IG send ${res.status}: ${JSON.stringify(json)}`);

@@ -5,6 +5,8 @@ const field = "w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm out
 const label = "block text-sm font-medium text-neutral-700";
 
 type Account = { id: string; username: string | null; ig_user_id: string };
+type Button = { label: string; url?: string; reply?: string };
+export type CardDefault = { title?: string; image_url?: string | null; buttons?: Button[] };
 
 export type AutomationDefaults = {
   id?: string;
@@ -14,11 +16,36 @@ export type AutomationDefaults = {
   media_id?: string | null;
   keyword_mode?: string;
   keywords?: string[];
-  body?: string;
-  buttons?: { label: string; url: string }[];
   public_reply_text?: string | null;
-  image_url?: string | null;
+  cards?: CardDefault[];
 };
+
+function buttonsToText(buttons: Button[] = []): string {
+  return buttons.map((b) => `${b.label} | ${b.url ?? b.reply ?? ""}`).join("\n");
+}
+
+function CardBlock({ n, card, optional }: { n: number; card?: CardDefault; optional?: boolean }) {
+  return (
+    <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-4 space-y-3">
+      <div className="text-sm font-semibold text-neutral-800">Card {n + 1}{optional ? " (optional)" : ""}</div>
+      <div>
+        <label className={label}>Message / title</label>
+        <textarea name={`card${n}_body`} defaultValue={card?.title ?? ""} rows={2} className={field}
+          placeholder="Leave blank for image + buttons only" />
+      </div>
+      <div>
+        <label className={label}>Card image URL</label>
+        <input name={`card${n}_image`} defaultValue={card?.image_url ?? ""} className={field}
+          placeholder="https://…/product.jpg (optional)" />
+      </div>
+      <div>
+        <label className={label}>Buttons (one per line, up to 3)</label>
+        <textarea name={`card${n}_buttons`} defaultValue={buttonsToText(card?.buttons)} rows={3} className={field}
+          placeholder={"Shop on Douyinshop | https://douyinshop.in\nRemind me later | I'll remind you in 24h ⏰"} />
+      </div>
+    </div>
+  );
+}
 
 export function AutomationForm({
   action,
@@ -34,7 +61,7 @@ export function AutomationForm({
   submitLabel: string;
 }) {
   const keywordsText = (defaults.keywords ?? []).join(", ");
-  const buttonsText = (defaults.buttons ?? []).map((b) => `${b.label} | ${b.url}`).join("\n");
+  const cards = defaults.cards ?? [];
 
   return (
     <form action={action} className="mt-6 space-y-5">
@@ -67,9 +94,7 @@ export function AutomationForm({
           <select name="media_id" defaultValue={defaults.media_id ?? ""} className={field}>
             <option value="">— pick a post —</option>
             {media.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.mediaType} · {m.caption || m.permalink}
-              </option>
+              <option key={m.id} value={m.id}>{m.mediaType} · {m.caption || m.permalink}</option>
             ))}
           </select>
         </div>
@@ -90,19 +115,15 @@ export function AutomationForm({
         </div>
       </div>
 
-      <div>
-        <label className={label}>DM message (optional)</label>
-        <textarea name="body" defaultValue={defaults.body} rows={3} className={field} placeholder="Leave blank for an image + buttons only card" />
-      </div>
-
-      <div>
-        <label className={label}>Card image URL (optional)</label>
-        <input name="image_url" defaultValue={defaults.image_url ?? ""} className={field} placeholder="https://…/product.jpg — shows at the top of the DM card" />
-      </div>
-
-      <div>
-        <label className={label}>Buttons / links (one per line: Label | https://url — up to 3)</label>
-        <textarea name="buttons" defaultValue={buttonsText} rows={3} className={field} placeholder={"Shop on Douyinshop | https://douyinshop.in\nVisit my page | https://instagram.com/you"} />
+      <div className="space-y-3">
+        <p className="text-sm font-medium text-neutral-700">DM cards (carousel)</p>
+        <p className="text-xs text-neutral-500">
+          Each card can have an image + up to 3 buttons. Buttons: <code>Label | https://link</code> opens a
+          link; <code>Label | text</code> sends that text back when tapped (e.g. &quot;Remind me later&quot;).
+        </p>
+        <CardBlock n={0} card={cards[0]} />
+        <CardBlock n={1} card={cards[1]} optional />
+        <CardBlock n={2} card={cards[2]} optional />
       </div>
 
       <div>

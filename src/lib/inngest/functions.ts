@@ -1,18 +1,64 @@
-import { inngest, type CommentEventData } from "./client";
+import { inngest, type CommentEventData, type PostbackEventData } from "./client";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { decrypt, encrypt } from "@/lib/crypto";
 import {
   sendPrivateReply,
+  sendMessage,
   replyToComment,
   refreshLongLivedToken,
+  type Card,
 } from "@/lib/instagram";
 import { commentMatches, type KeywordMode, type MediaScope } from "@/lib/matcher";
 
 const HOURLY_LIMIT = 200; // Meta cap: 200 messages/hour/account
 
 type Trigger = { media_scope: MediaScope; media_id: string | null; keyword_mode: KeywordMode; keywords: string[] };
-type Template = { body: string; buttons: { label: string; url: string }[]; public_reply_text: string | null; image_url: string | null };
+type Template = {
+  body: string;
+  buttons: { label: string; url?: string; reply?: string }[];
+  public_reply_text: string | null;
+  image_url?: string | null;
+  cards?: Card[] | null;
+};
 type Automation = { id: string; org_id: string; triggers: Trigger[]; dm_templates: Template[] };
+type SupabaseError = { code?: string; message?: string } | null;
+
+function missingOptionalTemplateColumn(error: SupabaseError) {
+  return error?.code === "42703";
+}
+
+async function loadActiveAutomations(admin: ReturnType<typeof createAdminClient>, accountId: string) {
+  const withCards = await admin
+    .from("automations")
+    .select("id, org_id, triggers(media_scope, media_id, keyword_mode, keywords), dm_templates(body, buttons, public_reply_text, image_url, cards)")
+    .eq("ig_account_id", accountId)
+    .eq("status", "active");
+  let data: unknown = withCards.data;
+  let error: SupabaseError = withCards.error;
+
+  if (missingOptionalTemplateColumn(error)) {
+    const withoutCards = await admin
+      .from("automations")
+      .select("id, org_id, triggers(media_scope, media_id, keyword_mode, keywords), dm_templates(body, buttons, public_reply_text, image_url)")
+      .eq("ig_account_id", accountId)
+      .eq("status", "active");
+    data = withoutCards.data;
+    error = withoutCards.error;
+  }
+
+  if (missingOptionalTemplateColumn(error)) {
+    const base = await admin
+      .from("automations")
+      .select("id, org_id, triggers(media_scope, media_id, keyword_mode, keywords), dm_templates(body, buttons, public_reply_text)")
+      .eq("ig_account_id", accountId)
+      .eq("status", "active");
+    data = base.data;
+    error = base.error;
+  }
+
+  if (error) throw new Error(error.message);
+  return (data ?? []) as unknown as Automation[];
+}
 
 // Comment → DM pipeline. Idempotent (one DM per comment), rate-limited, opt-out aware.
 export const processComment = inngest.createFunction(
@@ -37,13 +83,8 @@ export const processComment = inngest.createFunction(
     if (existing) return { skipped: "duplicate" };
 
     // Active automations for this account, with their trigger + template.
-    const { data: autos } = await admin
-      .from("automations")
-      .select("id, org_id, triggers(media_scope, media_id, keyword_mode, keywords), dm_templates(body, buttons, public_reply_text, image_url)")
-      .eq("ig_account_id", account.id)
-      .eq("status", "active");
-
-    const match = ((autos ?? []) as unknown as Automation[]).find((a) => {
+    const autos = await loadActiveAutomations(admin, account.id);
+    const match = autos.find((a) => {
       const t = a.triggers?.[0];
       return t ? commentMatches(t, { text, mediaId }) : false;
     });
@@ -78,10 +119,14 @@ export const processComment = inngest.createFunction(
     const template = match.dm_templates?.[0];
     if (!template) return { skipped: "no_template" };
     const token = decrypt(account.access_token_enc as string);
-    const buttons = (template.buttons ?? []) as { label: string; url: string }[];
+    // Prefer the multi-card carousel; fall back to a single card from legacy fields.
+    const cards: Card[] =
+      template.cards && template.cards.length
+        ? template.cards
+        : [{ title: template.body, image_url: template.image_url, buttons: template.buttons ?? [] }];
 
     try {
-      await sendPrivateReply(igUserId, token, commentId, template.body, buttons, template.image_url ?? null);
+      await sendPrivateReply(igUserId, token, commentId, cards);
       if (template.public_reply_text) {
         await replyToComment(commentId, token, template.public_reply_text).catch(() => {});
       }
@@ -128,5 +173,29 @@ export const refreshTokens = inngest.createFunction(
       }
     }
     return { refreshed };
+  }
+);
+
+// Quick-reply (postback) handler: when a user taps a "reply" button, send the
+// canned text back to them. Payload format: "reply:<text>".
+export const processPostback = inngest.createFunction(
+  { id: "process-postback", concurrency: { limit: 10 }, triggers: [{ event: "ig/postback.received" }] },
+  async ({ event }) => {
+    const { igUserId, senderId, payload } = event.data as PostbackEventData;
+    if (!payload?.startsWith("reply:")) return { skipped: "not_a_reply" };
+    const text = payload.slice("reply:".length).trim();
+    if (!text || !senderId) return { skipped: "empty" };
+
+    const admin = createAdminClient();
+    const { data: account } = await admin
+      .from("instagram_accounts")
+      .select("access_token_enc")
+      .eq("ig_user_id", igUserId)
+      .maybeSingle();
+    if (!account) return { skipped: "no_account" };
+
+    const token = decrypt(account.access_token_enc as string);
+    await sendMessage(igUserId, token, senderId, text);
+    return { sent: true };
   }
 );

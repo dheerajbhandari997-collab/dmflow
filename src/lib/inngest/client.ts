@@ -9,4 +9,10 @@ export type CommentEventData = {
   mediaId: string;
 };
 
+export type PostbackEventData = {
+  igUserId: string;
+  senderId: string;
+  payload: string;
+};
+
 export const inngest = new Inngest({ id: "dmflow" });

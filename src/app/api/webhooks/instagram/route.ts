@@ -12,7 +12,12 @@ type CommentChange = {
     media?: { id?: string };
   };
 };
-type WebhookBody = { entry?: { id?: string; changes?: CommentChange[] }[] };
+type Messaging = {
+  sender?: { id?: string };
+  recipient?: { id?: string };
+  postback?: { payload?: string; title?: string };
+};
+type WebhookBody = { entry?: { id?: string; changes?: CommentChange[]; messaging?: Messaging[] }[] };
 
 export const runtime = "nodejs";
 
@@ -45,25 +50,36 @@ export async function POST(request: Request) {
   const admin = createAdminClient();
   await admin.from("events_raw").insert({ payload });
 
-  // Normalize comment changes → one pipeline event per comment.
+  // Normalize → pipeline events: comments (changes) + postbacks (messaging).
   const body = payload as WebhookBody;
-  const events = [];
+  const events: { name: string; data: Record<string, unknown> }[] = [];
   for (const entry of body.entry ?? []) {
     const igUserId = entry.id;
+    if (!igUserId) continue;
+
     for (const change of entry.changes ?? []) {
-      if (change.field !== "comments" || !change.value?.id || !igUserId) continue;
+      if (change.field !== "comments" || !change.value?.id) continue;
       const v = change.value;
       events.push({
-        name: "ig/comment.received" as const,
+        name: "ig/comment.received",
         data: {
           igUserId,
-          commentId: v.id!,
+          commentId: v.id,
           text: v.text ?? "",
           fromId: v.from?.id ?? "",
           fromUsername: v.from?.username ?? null,
           mediaId: v.media?.id ?? "",
         },
       });
+    }
+
+    for (const m of entry.messaging ?? []) {
+      if (m.postback?.payload && m.sender?.id) {
+        events.push({
+          name: "ig/postback.received",
+          data: { igUserId, senderId: m.sender.id, payload: m.postback.payload },
+        });
+      }
     }
   }
   if (events.length) await inngest.send(events);
