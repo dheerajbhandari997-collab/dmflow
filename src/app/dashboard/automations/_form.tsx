@@ -18,6 +18,8 @@ export type AutomationDefaults = {
   keyword_mode?: string;
   keywords?: string[];
   public_reply_text?: string | null;
+  opening_message?: string | null;
+  opening_button?: string | null;
   cards?: CardDefault[];
 };
 
@@ -61,6 +63,9 @@ export function AutomationForm({
   const [keywords, setKeywords] = useState<string[]>(defaults.keywords ?? []);
   const [kwInput, setKwInput] = useState("");
   const [publicReply, setPublicReply] = useState(defaults.public_reply_text ?? "");
+  const [openingOn, setOpeningOn] = useState(!!defaults.opening_message);
+  const [openingMsg, setOpeningMsg] = useState(defaults.opening_message ?? "");
+  const [openingBtn, setOpeningBtn] = useState(defaults.opening_button ?? "Get the link");
   const [cards, setCards] = useState<CardState[]>(
     defaults.cards?.length ? defaults.cards.map(toCardState) : [toCardState()]
   );
@@ -114,6 +119,8 @@ export function AutomationForm({
         <input type="hidden" name="keyword_mode" value={anyWord ? "any" : "contains"} />
         <input type="hidden" name="keywords" value={JSON.stringify(keywords)} />
         <input type="hidden" name="public_reply_text" value={publicReply} />
+        <input type="hidden" name="opening_message" value={openingOn ? openingMsg : ""} />
+        <input type="hidden" name="opening_button" value={openingOn ? openingBtn : ""} />
         <input type="hidden" name="cards" value={JSON.stringify(cardsPayload)} />
 
         <div className={STEP}>
@@ -188,7 +195,22 @@ export function AutomationForm({
           )}
         </div>
 
-        {/* Step 3: cards */}
+        {/* Optional: opening DM */}
+        <div className={STEP}>
+          <label className="flex cursor-pointer items-center gap-2 font-semibold">
+            <input type="checkbox" checked={openingOn} onChange={(e) => setOpeningOn(e.target.checked)} className="accent-[var(--color-accent)]" />
+            Send an opening message first
+          </label>
+          <p className="mt-1 text-xs text-dim">A teaser DM with a button — they tap it to get the link/cards. Boosts open rates.</p>
+          {openingOn && (
+            <div className="mt-3 space-y-2">
+              <textarea value={openingMsg} onChange={(e) => setOpeningMsg(e.target.value)} rows={2} className="input" placeholder="Hey! Thanks for commenting 😊 Tap below for the link 👇" />
+              <input value={openingBtn} onChange={(e) => setOpeningBtn(e.target.value)} className="input" placeholder="Button text (e.g. Get the link)" maxLength={20} />
+            </div>
+          )}
+        </div>
+
+        {/* Step: cards */}
         <div className={STEP}>
           <div className="flex items-center gap-2"><span className={NUM}>3</span><h3 className="font-semibold">They get a DM with</h3></div>
           <div className="mt-3 space-y-3">

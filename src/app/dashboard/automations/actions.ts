@@ -104,6 +104,8 @@ export async function createAutomation(formData: FormData) {
   const keywordMode = String(formData.get("keyword_mode") ?? "any");
   const keywords = parseKeywords(String(formData.get("keywords") ?? ""));
   const publicReply = String(formData.get("public_reply_text") ?? "").trim() || null;
+  const openingMessage = String(formData.get("opening_message") ?? "").trim() || null;
+  const openingButton = String(formData.get("opening_button") ?? "").trim() || null;
   const cards = sanitizeCards(String(formData.get("cards") ?? ""));
 
   const back = (msg: string) => redirect("/dashboard/automations/new?error=" + encodeURIComponent(msg));
@@ -131,6 +133,8 @@ export async function createAutomation(formData: FormData) {
     automation_id: auto!.id,
     ...templatePayload,
     cards,
+    opening_message: openingMessage,
+    opening_button: openingButton,
   });
   if (missingOptionalTemplateColumn(templateError)) {
     const { error: legacyError } = await supabase.from("dm_templates").insert({
@@ -165,6 +169,8 @@ export async function updateAutomation(formData: FormData) {
   const keywordMode = String(formData.get("keyword_mode") ?? "any");
   const keywords = parseKeywords(String(formData.get("keywords") ?? ""));
   const publicReply = String(formData.get("public_reply_text") ?? "").trim() || null;
+  const openingMessage = String(formData.get("opening_message") ?? "").trim() || null;
+  const openingButton = String(formData.get("opening_button") ?? "").trim() || null;
   const cards = sanitizeCards(String(formData.get("cards") ?? ""));
 
   if (cards.length === 0)
@@ -185,6 +191,8 @@ export async function updateAutomation(formData: FormData) {
     .update({
       ...templatePayload,
       cards,
+      opening_message: openingMessage,
+      opening_button: openingButton,
     })
     .eq("automation_id", id);
   if (missingOptionalTemplateColumn(templateError)) {

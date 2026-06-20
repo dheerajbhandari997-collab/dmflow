@@ -3,6 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { decrypt, encrypt } from "@/lib/crypto";
 import {
   sendPrivateReply,
+  sendCardsToUser,
   sendMessage,
   replyToComment,
   refreshLongLivedToken,
@@ -19,6 +20,8 @@ type Template = {
   public_reply_text: string | null;
   image_url?: string | null;
   cards?: Card[] | null;
+  opening_message?: string | null;
+  opening_button?: string | null;
 };
 type Automation = { id: string; org_id: string; triggers: Trigger[]; dm_templates: Template[] };
 type SupabaseError = { code?: string; message?: string } | null;
@@ -41,7 +44,7 @@ async function logMessage(admin: ReturnType<typeof createAdminClient>, row: Reco
 async function loadActiveAutomations(admin: ReturnType<typeof createAdminClient>, accountId: string) {
   const withCards = await admin
     .from("automations")
-    .select("id, org_id, triggers(media_scope, media_id, keyword_mode, keywords), dm_templates(body, buttons, public_reply_text, image_url, cards)")
+    .select("id, org_id, triggers(media_scope, media_id, keyword_mode, keywords), dm_templates(body, buttons, public_reply_text, image_url, cards, opening_message, opening_button)")
     .eq("ig_account_id", accountId)
     .eq("status", "active");
   let data: unknown = withCards.data;
@@ -152,7 +155,14 @@ export const processComment = inngest.createFunction(
         : [{ title: template.body, image_url: template.image_url, buttons: template.buttons ?? [] }];
 
     try {
-      await sendPrivateReply(igUserId, token, commentId, cards);
+      if (template.opening_message) {
+        // Send a teaser DM + button; tapping it delivers the cards (via postback).
+        await sendPrivateReply(igUserId, token, commentId, [
+          { title: template.opening_message, buttons: [{ label: template.opening_button || "Get it", payload: `cards:${match.id}` }] },
+        ]);
+      } else {
+        await sendPrivateReply(igUserId, token, commentId, cards);
+      }
       if (template.public_reply_text) {
         await replyToComment(commentId, token, template.public_reply_text).catch(() => {});
       }
@@ -208,9 +218,7 @@ export const processPostback = inngest.createFunction(
   { id: "process-postback", concurrency: { limit: 5 }, triggers: [{ event: "ig/postback.received" }] },
   async ({ event }) => {
     const { igUserId, senderId, payload } = event.data as PostbackEventData;
-    if (!payload?.startsWith("reply:")) return { skipped: "not_a_reply" };
-    const text = payload.slice("reply:".length).trim();
-    if (!text || !senderId) return { skipped: "empty" };
+    if (!senderId || !payload) return { skipped: "empty" };
 
     const admin = createAdminClient();
     const { data: account } = await admin
@@ -219,9 +227,33 @@ export const processPostback = inngest.createFunction(
       .eq("ig_user_id", igUserId)
       .maybeSingle();
     if (!account) return { skipped: "no_account" };
-
     const token = decrypt(account.access_token_enc as string);
-    await sendMessage(igUserId, token, senderId, text);
-    return { sent: true };
+
+    // Opening-DM button → deliver the automation's cards as a DM.
+    if (payload.startsWith("cards:")) {
+      const automationId = payload.slice("cards:".length);
+      const { data: tmpl } = await admin
+        .from("dm_templates")
+        .select("cards, body, image_url, buttons")
+        .eq("automation_id", automationId)
+        .maybeSingle();
+      if (!tmpl) return { skipped: "no_template" };
+      const tcards = (tmpl.cards as Card[] | null) ?? [];
+      const cards: Card[] = tcards.length
+        ? tcards
+        : [{ title: tmpl.body as string, image_url: (tmpl.image_url as string | null) ?? null, buttons: (tmpl.buttons as Card["buttons"]) ?? [] }];
+      await sendCardsToUser(igUserId, token, senderId, cards);
+      return { sent: true };
+    }
+
+    // Quick-reply button → send the canned text.
+    if (payload.startsWith("reply:")) {
+      const text = payload.slice("reply:".length).trim();
+      if (!text) return { skipped: "empty" };
+      await sendMessage(igUserId, token, senderId, text);
+      return { sent: true };
+    }
+
+    return { skipped: "unknown_payload" };
   }
 );

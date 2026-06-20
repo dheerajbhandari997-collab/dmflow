@@ -72,15 +72,15 @@ export async function subscribeComments(igId: string, token: string) {
 }
 
 // A button is either a link (url) or a quick-reply (reply text sent on tap).
-type LinkButton = { label: string; url?: string; reply?: string };
+type LinkButton = { label: string; url?: string; reply?: string; payload?: string };
 
 export type Card = { title?: string; image_url?: string | null; buttons?: LinkButton[] };
 
-// A button → web_url (link) or postback (quick reply that sends `reply:` text on tap).
+// A button → web_url (link), raw postback (custom payload), or quick reply (`reply:` text).
 function mapButton(b: LinkButton) {
-  return b.url
-    ? { type: "web_url", url: b.url, title: b.label.slice(0, 20) }
-    : { type: "postback", title: b.label.slice(0, 20), payload: `reply:${b.reply ?? ""}` };
+  if (b.payload) return { type: "postback", title: b.label.slice(0, 20), payload: b.payload };
+  if (b.url) return { type: "web_url", url: b.url, title: b.label.slice(0, 20) };
+  return { type: "postback", title: b.label.slice(0, 20), payload: `reply:${b.reply ?? ""}` };
 }
 
 function cardToElement(c: Card) {
@@ -97,11 +97,10 @@ function cardToElement(c: Card) {
 // Private Reply to a comment (one per comment, within 7 days). A single text-only
 // card sends as plain text; anything richer sends a generic-template carousel
 // (image + link/quick-reply buttons, up to 10 cards).
-export async function sendPrivateReply(igId: string, token: string, commentId: string, cards: Card[]) {
+function buildMessage(cards: Card[]) {
   const usable = cards.filter((c) => (c.title && c.title.trim()) || c.image_url || (c.buttons ?? []).length);
   const onlyText = usable.length === 1 && !usable[0].image_url && !(usable[0].buttons ?? []).length;
-
-  const message = onlyText
+  return onlyText
     ? { text: (usable[0].title ?? "").slice(0, 1000) }
     : {
         attachment: {
@@ -109,8 +108,15 @@ export async function sendPrivateReply(igId: string, token: string, commentId: s
           payload: { template_type: "generic", elements: usable.slice(0, 10).map(cardToElement) },
         },
       };
+}
 
-  return igSend(igId, token, { recipient: { comment_id: commentId }, message });
+export async function sendPrivateReply(igId: string, token: string, commentId: string, cards: Card[]) {
+  return igSend(igId, token, { recipient: { comment_id: commentId }, message: buildMessage(cards) });
+}
+
+// Send cards to a user id (within the 24h window — e.g. after they tap an opening-DM button).
+export async function sendCardsToUser(igId: string, token: string, userId: string, cards: Card[]) {
+  return igSend(igId, token, { recipient: { id: userId }, message: buildMessage(cards) });
 }
 
 // Normal DM to a user id (within the 24h window — e.g. after a postback tap).

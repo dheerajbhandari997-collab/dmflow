@@ -14,6 +14,8 @@ type Template = {
   public_reply_text: string | null;
   image_url?: string | null;
   cards?: Card[] | null;
+  opening_message?: string | null;
+  opening_button?: string | null;
 };
 type Row = {
   id: string;
@@ -40,13 +42,22 @@ export default async function EditAutomationPage({
   const { error } = await searchParams;
   const supabase = await createClient();
 
-  const withCards = await supabase
+  const withOpening = await supabase
     .from("automations")
-    .select("id, name, ig_account_id, triggers(media_scope, media_id, keyword_mode, keywords), dm_templates(body, buttons, public_reply_text, image_url, cards)")
+    .select("id, name, ig_account_id, triggers(media_scope, media_id, keyword_mode, keywords), dm_templates(body, buttons, public_reply_text, image_url, cards, opening_message, opening_button)")
     .eq("id", id)
     .maybeSingle();
-  let data: unknown = withCards.data;
-  let loadError: SupabaseError = withCards.error;
+  let data: unknown = withOpening.data;
+  let loadError: SupabaseError = withOpening.error;
+  if (missingOptionalTemplateColumn(loadError)) {
+    const withCards = await supabase
+      .from("automations")
+      .select("id, name, ig_account_id, triggers(media_scope, media_id, keyword_mode, keywords), dm_templates(body, buttons, public_reply_text, image_url, cards)")
+      .eq("id", id)
+      .maybeSingle();
+    data = withCards.data;
+    loadError = withCards.error;
+  }
   if (missingOptionalTemplateColumn(loadError)) {
     const withoutCards = await supabase
       .from("automations")
@@ -88,6 +99,8 @@ export default async function EditAutomationPage({
     keyword_mode: t?.keyword_mode,
     keywords: t?.keywords,
     public_reply_text: tmpl?.public_reply_text,
+    opening_message: tmpl?.opening_message,
+    opening_button: tmpl?.opening_button,
     cards,
   };
 
