@@ -1,40 +1,38 @@
-import Link from "next/link";
 import { requireOrg } from "@/lib/auth";
 import { signOut } from "@/app/auth/actions";
-
-const nav = [
-  { href: "/dashboard", label: "Overview" },
-  { href: "/dashboard/automations", label: "Automations" },
-  { href: "/dashboard/contacts", label: "Contacts" },
-  { href: "/dashboard/accounts", label: "Instagram" },
-  { href: "/dashboard/settings", label: "Settings" },
-];
+import { DashNav } from "./_nav";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const org = await requireOrg();
   return (
-    <div className="flex min-h-screen bg-neutral-50">
-      <aside className="flex w-60 flex-col border-r border-neutral-200 bg-white p-4">
-        <div className="px-2 py-3">
-          <div className="text-lg font-bold text-indigo-600">DMFlow</div>
-          <div className="mt-0.5 truncate text-xs text-neutral-500">{org.name}</div>
+    <div className="min-h-screen md:flex">
+      {/* desktop sidebar */}
+      <aside className="sticky top-0 hidden h-screen w-64 flex-col border-r border-border bg-surface/60 p-4 backdrop-blur md:flex">
+        <div className="px-2 py-2">
+          <div className="text-lg font-bold tracking-tight">DM<span className="text-accent">Flow</span></div>
+          <div className="mt-0.5 truncate text-xs text-dim">{org.name}</div>
         </div>
-        <nav className="mt-4 flex flex-1 flex-col gap-1">
-          {nav.map((n) => (
-            <Link key={n.href} href={n.href}
-              className="rounded-lg px-3 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-100">
-              {n.label}
-            </Link>
-          ))}
-        </nav>
+        <DashNav variant="sidebar" />
         <form action={signOut}>
-          <button type="submit"
-            className="w-full rounded-lg px-3 py-2 text-left text-sm text-neutral-500 hover:bg-neutral-100">
+          <button type="submit" className="w-full rounded-lg px-3 py-2 text-left text-sm text-dim transition-colors hover:bg-surface-2 hover:text-text">
             Sign out
           </button>
         </form>
       </aside>
-      <main className="flex-1 p-8">{children}</main>
+
+      {/* mobile top bar */}
+      <header className="sticky top-0 z-30 flex items-center justify-between border-b border-border bg-surface/80 px-4 py-3 backdrop-blur md:hidden">
+        <div className="text-base font-bold tracking-tight">DM<span className="text-accent">Flow</span></div>
+        <form action={signOut}>
+          <button type="submit" className="text-xs text-dim hover:text-text">Sign out</button>
+        </form>
+      </header>
+
+      <main className="flex-1 p-5 pb-24 md:p-8 md:pb-8">
+        <div className="mx-auto max-w-5xl animate-in">{children}</div>
+      </main>
+
+      <DashNav variant="mobile" />
     </div>
   );
 }
