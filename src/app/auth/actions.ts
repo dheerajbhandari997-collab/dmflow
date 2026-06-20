@@ -67,6 +67,20 @@ export async function resetPasswordWithOtp(formData: FormData) {
   redirect("/dashboard");
 }
 
+// Settings: change password (active session required).
+export async function updatePassword(formData: FormData) {
+  const supabase = await createClient();
+  const { error } = await supabase.auth.updateUser({ password: String(formData.get("password")) });
+  redirect("/dashboard/settings?" + (error ? "error=" + encodeURIComponent(error.message) : "pw=1"));
+}
+
+// Settings: change email (sends a confirmation to the new address).
+export async function updateEmail(formData: FormData) {
+  const supabase = await createClient();
+  const { error } = await supabase.auth.updateUser({ email: String(formData.get("email")).trim() });
+  redirect("/dashboard/settings?" + (error ? "error=" + encodeURIComponent(error.message) : "emailsent=1"));
+}
+
 export async function signInWithGoogle() {
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signInWithOAuth({
