@@ -1,5 +1,6 @@
 import { requireOrg } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
+import { DisconnectButton } from "./_disconnect";
 
 type Account = {
   id: string;
@@ -8,6 +9,8 @@ type Account = {
   webhook_subscribed: boolean;
   token_expires_at: string | null;
 };
+
+const IG_GRADIENT = "linear-gradient(135deg,#feda75,#fa7e1e,#d62976,#962fbf,#4f5bd5)";
 
 export default async function AccountsPage({
   searchParams,
@@ -25,39 +28,60 @@ export default async function AccountsPage({
 
   return (
     <div>
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">Instagram accounts</h1>
-        <a href="/api/instagram/connect" className="btn btn-primary">Connect</a>
-      </div>
+      <h1 className="text-2xl font-bold">Instagram</h1>
+      <p className="mt-1 text-sm text-dim">Connect the accounts you want to automate.</p>
 
       {connected && <p className="mt-4 rounded-lg border border-success/30 bg-success/10 px-3 py-2 text-sm text-success">Account connected 🎉</p>}
       {error && <p className="mt-4 rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-sm text-danger">{error}</p>}
 
-      <div className="mt-6 space-y-3">
-        {accounts.length === 0 && (
-          <div className="card flex flex-col items-center gap-3 p-10 text-center">
-            <div className="text-sm text-dim">No accounts yet — connect an Instagram Professional (Business/Creator) account.</div>
-            <a href="/api/instagram/connect" className="btn btn-primary">Connect Instagram</a>
+      {accounts.length === 0 ? (
+        // ---- clean empty state ----
+        <div className="card mt-6 flex flex-col items-center gap-4 px-6 py-12 text-center">
+          <span className="flex h-16 w-16 items-center justify-center rounded-2xl text-white" style={{ background: IG_GRADIENT }}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-8 w-8">
+              <rect x="2" y="2" width="20" height="20" rx="5" /><circle cx="12" cy="12" r="4" /><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none" />
+            </svg>
+          </span>
+          <div>
+            <h2 className="text-lg font-semibold">Connect your Instagram</h2>
+            <p className="mx-auto mt-1 max-w-xs text-sm text-dim">
+              Use an Instagram Professional (Business or Creator) account to start auto-replying to comments.
+            </p>
           </div>
-        )}
-        {accounts.map((a) => (
-          <div key={a.id} className="card flex items-center justify-between p-4">
-            <div className="flex items-center gap-3">
-              <span className="h-9 w-9 rounded-full" style={{ background: "linear-gradient(135deg,#8b7cff,#e879f9)" }} />
-              <div>
-                <div className="font-semibold">@{a.username ?? a.ig_user_id}</div>
-                <div className="mt-0.5 text-xs text-dim">
-                  {a.webhook_subscribed ? "Webhooks active" : "Webhooks not subscribed"}
-                  {a.token_expires_at && ` · renews ${new Date(a.token_expires_at).toLocaleDateString()}`}
+          <a href="/api/instagram/connect" className="btn w-full max-w-xs text-white sm:w-auto" style={{ background: IG_GRADIENT }}>
+            Connect Instagram
+          </a>
+        </div>
+      ) : (
+        // ---- account list ----
+        <div className="mt-6 space-y-3">
+          {accounts.map((a) => (
+            <div key={a.id} className="card flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-center gap-3">
+                <span className="flex h-11 w-11 flex-none items-center justify-center rounded-full text-white" style={{ background: IG_GRADIENT }}>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-5 w-5">
+                    <rect x="2" y="2" width="20" height="20" rx="5" /><circle cx="12" cy="12" r="4" /><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none" />
+                  </svg>
+                </span>
+                <div className="min-w-0">
+                  <div className="truncate font-semibold">@{a.username ?? a.ig_user_id}</div>
+                  <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-dim">
+                    <span className={`pill ${a.webhook_subscribed ? "bg-success/15 text-success" : "bg-warn/15 text-warn"}`}>
+                      {a.webhook_subscribed ? "Active" : "Action needed"}
+                    </span>
+                    {a.token_expires_at && <span>renews {new Date(a.token_expires_at).toLocaleDateString()}</span>}
+                  </div>
                 </div>
               </div>
+              <div className="flex items-center justify-end gap-2 border-t border-border pt-3 sm:border-0 sm:pt-0">
+                <DisconnectButton id={a.id} username={a.username ?? a.ig_user_id} />
+              </div>
             </div>
-            <span className={`pill ${a.webhook_subscribed ? "bg-success/15 text-success" : "bg-warn/15 text-warn"}`}>
-              {a.webhook_subscribed ? "Connected" : "Action needed"}
-            </span>
-          </div>
-        ))}
-      </div>
+          ))}
+
+          <a href="/api/instagram/connect" className="btn btn-ghost w-full">+ Connect another account</a>
+        </div>
+      )}
     </div>
   );
 }
