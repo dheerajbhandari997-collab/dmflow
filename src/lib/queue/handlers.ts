@@ -175,8 +175,14 @@ export async function handleComment(data: CommentJob) {
       );
     return { sent: true };
   } catch (e) {
-    await logMessage(admin, { org_id: match.org_id, automation_id: match.id, comment_id: commentId, commenter_id: fromId, media_id: mediaId, status: "failed", error: String(e) });
-    throw e; // let BullMQ retry transient failures
+    const msg = String(e);
+    await logMessage(admin, { org_id: match.org_id, automation_id: match.id, comment_id: commentId, commenter_id: fromId, media_id: mediaId, status: "failed", error: msg });
+    // Permanent IG errors (ineligible comment, user not found) — don't waste retries.
+    // 2534025 = comment invalid for private reply, 2534014 = user not found.
+    if (msg.includes("2534025") || msg.includes("2534014")) {
+      return { failed: "ig_permanent" };
+    }
+    throw e; // transient (rate limit, network) → let BullMQ retry
   }
 }
 

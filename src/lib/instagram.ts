@@ -152,12 +152,21 @@ export type IGComment = {
 };
 
 // Existing comments on a media (for "run on existing comments").
+// Paginates through ALL pages (IG returns ~25/page by default) up to a safety cap.
 export async function getMediaComments(mediaId: string, token: string): Promise<IGComment[]> {
-  const p = new URLSearchParams({ fields: "id,text,username,timestamp,from", access_token: token });
-  const res = await fetch(`${GRAPH}/${VERSION}/${mediaId}/comments?${p.toString()}`);
-  if (!res.ok) return [];
-  const json = await res.json();
-  return (json.data ?? []) as IGComment[];
+  const out: IGComment[] = [];
+  const p = new URLSearchParams({ fields: "id,text,username,timestamp,from", limit: "100", access_token: token });
+  let url: string | null = `${GRAPH}/${VERSION}/${mediaId}/comments?${p.toString()}`;
+  let pages = 0;
+  while (url && pages < 50) { // cap ~5000 comments to avoid runaway loops
+    const res: Response = await fetch(url);
+    if (!res.ok) break;
+    const json = await res.json();
+    for (const c of (json.data ?? []) as IGComment[]) out.push(c);
+    url = json.paging?.next ?? null; // full URL incl. token + cursor
+    pages++;
+  }
+  return out;
 }
 
 // Recent media ids for the connected account.
