@@ -111,7 +111,7 @@ export function AutomationForm({
   }));
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[1fr_330px]">
+    <div className="grid gap-6 md:grid-cols-1 lg:grid-cols-[1fr_340px]">
       <form action={action} className="space-y-4">
         {defaults.id && <input type="hidden" name="id" value={defaults.id} />}
         <input type="hidden" name="ig_account_id" value={acctId} />
@@ -152,7 +152,7 @@ export function AutomationForm({
             <div className="mt-3 grid max-h-48 grid-cols-4 gap-2 overflow-y-auto sm:grid-cols-5">
               {media.map((m) => (
                 <button type="button" key={m.id} onClick={() => setMediaId(m.id)}
-                  className={`relative aspect-square overflow-hidden rounded-lg border-2 ${mediaId === m.id ? "border-accent" : "border-transparent"}`}>
+                  className={`relative aspect-square overflow-hidden rounded-lg border-2 transition-colors ${mediaId === m.id ? "border-accent bg-accent/5" : "border-transparent hover:border-border"}`}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   {m.imageUrl ? <img src={m.imageUrl} alt="" className="h-full w-full object-cover" /> : <span className="flex h-full items-center justify-center text-[9px] text-dim">{m.mediaType}</span>}
                 </button>
@@ -261,13 +261,13 @@ export function AutomationForm({
           </div>
         </div>
 
-        <div className="flex gap-3">
-          <SubmitButton className="btn btn-primary" pendingText="Saving…">{submitLabel}</SubmitButton>
-          <Link href="/dashboard/automations" className="btn btn-ghost">Cancel</Link>
+        <div className="flex flex-col gap-3 sm:flex-row">
+          <SubmitButton className="btn btn-primary flex-1 sm:flex-none" pendingText="Saving…">{submitLabel}</SubmitButton>
+          <Link href="/dashboard/automations" className="btn btn-ghost flex-1 sm:flex-none">Cancel</Link>
         </div>
       </form>
 
-      {/* live preview */}
+      {/* live preview — responsive */}
       <div className="lg:sticky lg:top-6 lg:self-start">
         <div className="card overflow-hidden">
           <div className="flex items-center gap-2 border-b border-border px-3 py-2 text-xs">
@@ -305,7 +305,7 @@ export function AutomationForm({
             ))}
           </div>
         </div>
-        <p className="mt-2 text-center text-xs text-dim">Live preview · updates as you edit</p>
+        <p className="mt-2 text-center text-xs text-dim">Live preview</p>
       </div>
     </div>
   );
