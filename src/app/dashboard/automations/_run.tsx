@@ -1,6 +1,7 @@
 "use client";
 
 import { runOnExisting } from "./actions";
+import { SubmitButton } from "@/app/_components/submit-button";
 
 export function RunButton({ id }: { id: string }) {
   return (
@@ -11,7 +12,7 @@ export function RunButton({ id }: { id: string }) {
       }}
     >
       <input type="hidden" name="id" value={id} />
-      <button type="submit" className="btn btn-ghost px-3 py-1.5 text-xs">Run on past comments</button>
+      <SubmitButton className="btn btn-ghost px-3 py-1.5 text-xs" pendingText="Running…">Run on past comments</SubmitButton>
     </form>
   );
 }

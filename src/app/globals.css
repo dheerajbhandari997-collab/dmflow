@@ -109,6 +109,27 @@ h1, h2, h3 { letter-spacing: -0.025em; }
 
 .pill { display: inline-flex; align-items: center; gap: 0.3rem; border-radius: 9999px; padding: 0.2rem 0.65rem; font-size: 0.72rem; font-weight: 700; }
 
+.btn:disabled { opacity: 0.65; cursor: default; }
+.spinner {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  border-radius: 50%;
+  opacity: 0.85;
+  animation: spin 0.6s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.skeleton {
+  background: linear-gradient(100deg, var(--color-surface) 28%, var(--color-surface-2) 50%, var(--color-surface) 72%);
+  background-size: 200% 100%;
+  border-radius: 14px;
+  animation: shimmer 1.2s linear infinite;
+}
+@keyframes shimmer { to { background-position: -200% 0; } }
+
 /* motion */
 @keyframes fade-up { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 .animate-in { animation: fade-up 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both; }

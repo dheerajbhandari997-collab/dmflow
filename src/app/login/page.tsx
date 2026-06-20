@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { signIn, signInWithGoogle } from "@/app/auth/actions";
+import { SubmitButton } from "@/app/_components/submit-button";
 
 export default async function LoginPage({
   searchParams,
@@ -19,7 +20,7 @@ export default async function LoginPage({
         <form action={signIn} className="mt-6 space-y-3">
           <input name="email" type="email" required placeholder="Email" className="input" />
           <input name="password" type="password" required placeholder="Password" className="input" />
-          <button type="submit" className="btn btn-primary w-full">Sign in</button>
+          <SubmitButton className="btn btn-primary w-full" pendingText="Signing in…">Sign in</SubmitButton>
         </form>
 
         <form action={signInWithGoogle} className="mt-3">

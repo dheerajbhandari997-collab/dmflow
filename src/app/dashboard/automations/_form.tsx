@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import type { MediaItem } from "@/lib/media";
 import { uploadCardImage } from "./actions";
+import { SubmitButton } from "@/app/_components/submit-button";
 
 type Account = { id: string; username: string | null; ig_user_id: string };
 type Button = { label: string; url?: string; reply?: string };
@@ -261,7 +262,7 @@ export function AutomationForm({
         </div>
 
         <div className="flex gap-3">
-          <button type="submit" className="btn btn-primary">{submitLabel}</button>
+          <SubmitButton className="btn btn-primary" pendingText="Saving…">{submitLabel}</SubmitButton>
           <Link href="/dashboard/automations" className="btn btn-ghost">Cancel</Link>
         </div>
       </form>

@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { getCurrentOrg } from "@/lib/auth";
 import { createOrg } from "./actions";
+import { SubmitButton } from "@/app/_components/submit-button";
 
 export default async function OnboardingPage({
   searchParams,
@@ -21,7 +22,7 @@ export default async function OnboardingPage({
 
         <form action={createOrg} className="mt-6 space-y-3">
           <input name="name" type="text" required placeholder="e.g. Acme Beauty" className="input" />
-          <button type="submit" className="btn btn-primary w-full">Create workspace</button>
+          <SubmitButton className="btn btn-primary w-full" pendingText="Creating…">Create workspace</SubmitButton>
         </form>
       </div>
     </main>
