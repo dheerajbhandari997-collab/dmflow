@@ -43,6 +43,12 @@ function toCardState(c?: CardDefault): CardState {
 const STEP = "rounded-2xl border border-border bg-surface/60 p-5";
 const NUM = "flex h-6 w-6 items-center justify-center rounded-full bg-accent/15 text-xs font-bold text-accent";
 
+const fmtCount = (n: number | null) =>
+  n == null ? "–" : n >= 1000 ? `${(n / 1000).toFixed(n >= 10000 ? 0 : 1)}k` : `${n}`;
+const fmtDate = (ts: string | null) =>
+  ts ? new Date(ts).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "";
+const isReel = (t: string) => t === "VIDEO" || t === "REEL" || t === "REELS";
+
 export function AutomationForm({
   action,
   accounts,
@@ -70,6 +76,7 @@ export function AutomationForm({
   const [cards, setCards] = useState<CardState[]>(
     defaults.cards?.length ? defaults.cards.map(toCardState) : [toCardState()]
   );
+  const [showAllMedia, setShowAllMedia] = useState(false);
 
   const acct = accounts.find((a) => a.id === acctId);
   const post = media.find((m) => m.id === mediaId);
@@ -154,18 +161,53 @@ export function AutomationForm({
               </button>
             ))}
           </div>
-          {scope === "specific" && (
-            <div className="mt-3 grid max-h-48 grid-cols-4 gap-2 overflow-y-auto sm:grid-cols-5">
-              {media.map((m) => (
-                <button type="button" key={m.id} onClick={() => setMediaId(m.id)}
-                  className={`relative aspect-square overflow-hidden rounded-lg border-2 transition-colors ${mediaId === m.id ? "border-accent bg-accent/5" : "border-transparent hover:border-border"}`}>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  {m.imageUrl ? <img src={m.imageUrl} alt="" className="h-full w-full object-cover" /> : <span className="flex h-full items-center justify-center text-[9px] text-dim">{m.mediaType}</span>}
-                </button>
-              ))}
-              {media.length === 0 && <p className="col-span-full text-xs text-dim">No posts found.</p>}
-            </div>
-          )}
+          {scope === "specific" && (() => {
+            const acctMedia = media.filter((m) => m.accountId === acctId);
+            const shown = showAllMedia ? acctMedia : acctMedia.slice(0, 5);
+            return (
+              <div className="mt-3">
+                {acctMedia.length === 0 && <p className="text-xs text-dim">No posts found for this account.</p>}
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {shown.map((m) => {
+                    const selected = mediaId === m.id;
+                    return (
+                      <button type="button" key={m.id} onClick={() => setMediaId(m.id)}
+                        className={`overflow-hidden rounded-xl border-2 text-left transition-colors ${selected ? "border-accent bg-accent/5" : "border-border hover:border-accent/50"}`}>
+                        <div className="relative aspect-square w-full overflow-hidden bg-surface-2">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          {m.imageUrl ? <img src={m.imageUrl} alt="" className="h-full w-full object-cover" /> : <span className="flex h-full items-center justify-center text-[10px] text-dim">{m.mediaType}</span>}
+                          <span className="absolute left-1.5 top-1.5 rounded-md bg-black/55 px-1.5 py-0.5 text-[10px] font-medium text-white">
+                            {isReel(m.mediaType) ? "▶ Reel" : m.mediaType === "CAROUSEL_ALBUM" ? "❏ Album" : "▦ Post"}
+                          </span>
+                          {selected && <span className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-accent text-[11px] text-white">✓</span>}
+                        </div>
+                        <div className="space-y-1 p-2">
+                          <div className="flex items-center gap-2 text-[11px] text-dim">
+                            <span title="likes">❤ {fmtCount(m.likeCount)}</span>
+                            <span title="comments">💬 {fmtCount(m.commentsCount)}</span>
+                            <span className="ml-auto">{fmtDate(m.timestamp)}</span>
+                          </div>
+                          <p className="line-clamp-2 text-[11px] leading-tight text-text/80">{m.caption || <span className="text-dim">No caption</span>}</p>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+                {!showAllMedia && acctMedia.length > 5 && (
+                  <button type="button" onClick={() => setShowAllMedia(true)}
+                    className="mt-2 w-full rounded-lg border border-border py-2 text-xs font-medium text-accent hover:bg-surface-2">
+                    Show more ({acctMedia.length - 5} more)
+                  </button>
+                )}
+                {showAllMedia && acctMedia.length > 5 && (
+                  <button type="button" onClick={() => setShowAllMedia(false)}
+                    className="mt-2 w-full rounded-lg border border-border py-2 text-xs font-medium text-dim hover:bg-surface-2">
+                    Show less
+                  </button>
+                )}
+              </div>
+            );
+          })()}
         </div>
 
         {/* Step 2: keywords */}
