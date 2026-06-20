@@ -23,6 +23,10 @@ export default async function LoginPage({
           <SubmitButton className="btn btn-primary w-full" pendingText="Signing in…">Sign in</SubmitButton>
         </form>
 
+        <div className="mt-2 text-right">
+          <Link href="/forgot" className="text-xs text-dim hover:text-accent">Forgot password?</Link>
+        </div>
+
         <form action={signInWithGoogle} className="mt-3">
           <button type="submit" className="btn btn-ghost w-full">Continue with Google</button>
         </form>

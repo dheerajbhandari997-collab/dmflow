@@ -17,14 +17,54 @@ export async function signIn(formData: FormData) {
 
 export async function signUp(formData: FormData) {
   const supabase = await createClient();
-  const { error } = await supabase.auth.signUp({
-    email: String(formData.get("email")),
+  const email = String(formData.get("email")).trim();
+  const { data, error } = await supabase.auth.signUp({
+    email,
     password: String(formData.get("password")),
-    options: { emailRedirectTo: `${APP_URL}/auth/callback` },
   });
   if (error) redirect("/signup?error=" + encodeURIComponent(error.message));
-  // If email confirmation is off (dev), session exists → onboarding. Else they confirm first.
+  if (data.session) redirect("/onboarding"); // confirmations off → straight in
+  redirect("/verify?email=" + encodeURIComponent(email)); // OTP code sent
+}
+
+// Verify the 6-digit signup code.
+export async function verifyEmailOtp(formData: FormData) {
+  const supabase = await createClient();
+  const email = String(formData.get("email")).trim();
+  const token = String(formData.get("token")).replace(/\s/g, "");
+  const { error } = await supabase.auth.verifyOtp({ email, token, type: "signup" });
+  if (error) redirect(`/verify?email=${encodeURIComponent(email)}&error=` + encodeURIComponent(error.message));
   redirect("/onboarding");
+}
+
+export async function resendSignupOtp(formData: FormData) {
+  const supabase = await createClient();
+  const email = String(formData.get("email")).trim();
+  await supabase.auth.resend({ type: "signup", email });
+  redirect(`/verify?email=${encodeURIComponent(email)}&sent=1`);
+}
+
+// Forgot password → email a recovery code.
+export async function requestPasswordReset(formData: FormData) {
+  const supabase = await createClient();
+  const email = String(formData.get("email")).trim();
+  await supabase.auth.resetPasswordForEmail(email);
+  redirect("/reset?email=" + encodeURIComponent(email));
+}
+
+// Verify recovery code + set the new password.
+export async function resetPasswordWithOtp(formData: FormData) {
+  const supabase = await createClient();
+  const email = String(formData.get("email")).trim();
+  const token = String(formData.get("token")).replace(/\s/g, "");
+  const password = String(formData.get("password"));
+  const back = (msg: string) => redirect(`/reset?email=${encodeURIComponent(email)}&error=` + encodeURIComponent(msg));
+
+  const { error } = await supabase.auth.verifyOtp({ email, token, type: "recovery" });
+  if (error) back(error.message);
+  const { error: upErr } = await supabase.auth.updateUser({ password });
+  if (upErr) back(upErr.message);
+  redirect("/dashboard");
 }
 
 export async function signInWithGoogle() {
