@@ -9,7 +9,8 @@ import {
   type Card,
 } from "../instagram";
 import { commentMatches, type KeywordMode, type MediaScope } from "../matcher";
-import { reminderQueue, REMINDER_DELAY_MS, type CommentJob, type PostbackJob, type ReminderJob } from "./queues";
+import { generateDmReply } from "../ai";
+import { reminderQueue, REMINDER_DELAY_MS, type CommentJob, type PostbackJob, type ReminderJob, type AiDmJob } from "./queues";
 
 const HOURLY_LIMIT = 200; // Meta cap: 200 messages/hour/account
 
@@ -301,4 +302,51 @@ export async function refreshTokens() {
     }
   }
   return { refreshed };
+}
+
+// AI DM Assistant: classify an inbound DM and auto-reply in the brand's voice.
+export async function handleAiDm(data: AiDmJob) {
+  const { igUserId, senderId, text } = data;
+  if (!text?.trim()) return { skipped: "empty" };
+  const admin = createAdminClient();
+
+  // Resolve the account + its org.
+  const { data: account } = await admin
+    .from("instagram_accounts")
+    .select("org_id, username, access_token_enc")
+    .eq("ig_user_id", igUserId)
+    .maybeSingle();
+  if (!account) return { skipped: "no_account" };
+
+  // Don't reply to the brand's own messages.
+  if (senderId === igUserId) return { skipped: "self" };
+
+  // AI settings for this org — only run when explicitly enabled.
+  const { data: s } = await admin.from("ai_settings").select("*").eq("org_id", account.org_id).maybeSingle();
+  if (!s?.enabled) return { skipped: "ai_disabled" };
+
+  // Org name for brand voice.
+  const { data: org } = await admin.from("organizations").select("name").eq("id", account.org_id).maybeSingle();
+
+  const log = (row: Record<string, unknown>) =>
+    admin.from("ai_messages").insert({ org_id: account.org_id, ig_account_id: igUserId, sender_id: senderId, inbound_text: text.slice(0, 1000), ...row });
+
+  try {
+    const ai = await generateDmReply(text, {
+      brandName: org?.name || account.username || "our store",
+      tone: s.tone ?? undefined,
+      language: s.language ?? undefined,
+      emojis: s.emojis ?? true,
+      products: s.products ?? undefined,
+      customInstructions: s.custom_instructions ?? undefined,
+    });
+
+    const token = decrypt(account.access_token_enc as string);
+    await sendMessage(igUserId, token, senderId, ai.reply);
+    await log({ intent: ai.intent, ai_reply: ai.reply, escalated: ai.escalate, status: "sent" });
+    return { sent: true, intent: ai.intent, escalated: ai.escalate };
+  } catch (e) {
+    await log({ status: "failed", error: String(e) });
+    throw e; // transient (Claude/IG hiccup) → BullMQ retries
+  }
 }

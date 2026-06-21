@@ -1,6 +1,6 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { verifySignature } from "@/lib/instagram";
-import { commentQueue, postbackQueue, type CommentJob, type PostbackJob } from "@/lib/queue/queues";
+import { commentQueue, postbackQueue, aiDmQueue, type CommentJob, type PostbackJob, type AiDmJob } from "@/lib/queue/queues";
 import { NextResponse } from "next/server";
 
 type CommentChange = {
@@ -16,6 +16,7 @@ type Messaging = {
   sender?: { id?: string };
   recipient?: { id?: string };
   postback?: { payload?: string; title?: string };
+  message?: { mid?: string; text?: string; is_echo?: boolean };
 };
 type WebhookBody = { entry?: { id?: string; changes?: CommentChange[]; messaging?: Messaging[] }[] };
 
@@ -49,10 +50,11 @@ export async function POST(request: Request) {
   const admin = createAdminClient();
   await admin.from("events_raw").insert({ payload });
 
-  // Normalize → enqueue: comments (changes) + postbacks (messaging).
+  // Normalize → enqueue: comments (changes) + postbacks + inbound DMs (messaging).
   const body = payload as WebhookBody;
   const comments: CommentJob[] = [];
   const postbacks: PostbackJob[] = [];
+  const aiDms: AiDmJob[] = [];
   for (const entry of body.entry ?? []) {
     const igUserId = entry.id;
     if (!igUserId) continue;
@@ -73,6 +75,11 @@ export async function POST(request: Request) {
     for (const m of entry.messaging ?? []) {
       if (m.postback?.payload && m.sender?.id) {
         postbacks.push({ igUserId, senderId: m.sender.id, payload: m.postback.payload });
+        continue;
+      }
+      // Inbound text DM (ignore echoes of our own outbound messages).
+      if (m.message?.text && m.message.mid && m.sender?.id && !m.message.is_echo && m.sender.id !== igUserId) {
+        aiDms.push({ igUserId, senderId: m.sender.id, text: m.message.text, mid: m.message.mid });
       }
     }
   }
@@ -85,6 +92,10 @@ export async function POST(request: Request) {
   }
   if (postbacks.length) {
     await postbackQueue.addBulk(postbacks.map((data) => ({ name: "postback", data })));
+  }
+  // Dedupe DM jobs by message id (mid).
+  if (aiDms.length) {
+    await aiDmQueue.addBulk(aiDms.map((data) => ({ name: "aiDm", data, opts: { jobId: `m_${data.mid}` } })));
   }
 
   return NextResponse.json({ ok: true });

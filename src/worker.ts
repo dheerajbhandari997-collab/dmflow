@@ -4,7 +4,7 @@
 import { Worker } from "bullmq";
 import { connection } from "./lib/queue/connection";
 import { maintenanceQueue } from "./lib/queue/queues";
-import { handleComment, handlePostback, handleReminder, refreshTokens } from "./lib/queue/handlers";
+import { handleComment, handlePostback, handleReminder, handleAiDm, refreshTokens } from "./lib/queue/handlers";
 
 const log = (...args: unknown[]) => console.log(new Date().toISOString(), ...args);
 
@@ -25,6 +25,13 @@ const reminderWorker = new Worker("reminder", async (job) => handleReminder(job.
   concurrency: 5,
 });
 
+// AI DM auto-reply. Lower concurrency — each job makes a Claude call + IG send.
+const aiDmWorker = new Worker("aiDm", async (job) => handleAiDm(job.data), {
+  connection,
+  concurrency: 3,
+  limiter: { max: 10, duration: 1000 },
+});
+
 const maintenanceWorker = new Worker(
   "maintenance",
   async (job) => {
@@ -38,6 +45,7 @@ for (const [name, w] of [
   ["comment", commentWorker],
   ["postback", postbackWorker],
   ["reminder", reminderWorker],
+  ["aiDm", aiDmWorker],
   ["maintenance", maintenanceWorker],
 ] as const) {
   w.on("failed", (job, err) => log(`[${name}] job ${job?.id} failed:`, err?.message));
@@ -50,7 +58,7 @@ maintenanceQueue
   .then(() => log("scheduled daily token refresh"))
   .catch((err) => log("failed to schedule token refresh:", err?.message));
 
-log("dmflow worker started — comment, postback, reminder, maintenance");
+log("dmflow worker started — comment, postback, reminder, aiDm, maintenance");
 
 // Graceful shutdown so pm2 restarts/reloads don't drop in-flight jobs.
 async function shutdown() {
@@ -59,6 +67,7 @@ async function shutdown() {
     commentWorker.close(),
     postbackWorker.close(),
     reminderWorker.close(),
+    aiDmWorker.close(),
     maintenanceWorker.close(),
   ]);
   process.exit(0);

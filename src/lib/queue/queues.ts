@@ -12,6 +12,7 @@ export type CommentJob = {
 };
 export type PostbackJob = { igUserId: string; senderId: string; payload: string };
 export type ReminderJob = { igUserId: string; senderId: string; automationId: string };
+export type AiDmJob = { igUserId: string; senderId: string; text: string; mid: string };
 
 // Sensible defaults: retry transient failures, keep recent history bounded.
 const defaultJobOptions = {
@@ -26,5 +27,6 @@ export const REMINDER_DELAY_MS = 12 * 60 * 60 * 1000; // 12 hours
 export const commentQueue = new Queue<CommentJob>("comment", { connection, defaultJobOptions });
 export const postbackQueue = new Queue<PostbackJob>("postback", { connection, defaultJobOptions });
 export const reminderQueue = new Queue<ReminderJob>("reminder", { connection, defaultJobOptions });
+export const aiDmQueue = new Queue<AiDmJob>("aiDm", { connection, defaultJobOptions });
 // Repeatable maintenance jobs (e.g. daily token refresh).
 export const maintenanceQueue = new Queue("maintenance", { connection, defaultJobOptions });
