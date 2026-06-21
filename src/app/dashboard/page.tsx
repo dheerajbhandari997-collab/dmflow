@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { requireOrg } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
+import { getOrgMedia, type MediaItem } from "@/lib/media";
 import { KpiCard, Section, DayBars, StatBar, relativeTime, ic } from "./_ui";
 
 export const dynamic = "force-dynamic";
@@ -49,10 +50,18 @@ export default async function DashboardPage() {
   // Contacts: total + new in 7 days.
   const new7 = contacts.filter((c) => c.created_at && Date.now() - new Date(c.created_at).getTime() < 7 * 86400000).length;
 
-  // Top posts by DMs sent.
+  // Top posts by DMs sent — enrich with thumbnails/captions where available.
   const byPost = new Map<string, number>();
   for (const l of logs) if (l.status === "sent" && l.media_id) byPost.set(l.media_id, (byPost.get(l.media_id) ?? 0) + 1);
-  const topPosts = [...byPost.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
+  const topPostIds = [...byPost.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
+  let mediaById = new Map<string, MediaItem>();
+  if (topPostIds.length) {
+    try {
+      const media = await getOrgMedia();
+      mediaById = new Map(media.map((m) => [m.id, m]));
+    } catch { /* IG fetch optional */ }
+  }
+  const topPosts = topPostIds.map(([id, n]) => ({ id, n, media: mediaById.get(id) }));
 
   // Per-automation performance.
   const autoName = new Map(autos.map((a) => [a.id, a.name]));
@@ -85,8 +94,8 @@ export default async function DashboardPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold">Overview</h1>
-          <p className="mt-0.5 text-sm text-dim">{org.name}</p>
+          <h1 className="text-2xl font-bold sm:text-[28px]">Overview</h1>
+          <p className="mt-0.5 text-sm text-dim">Here&rsquo;s how <span className="font-medium text-text">{org.name}</span> is performing.</p>
         </div>
         <Link href="/dashboard/automations/new" className="btn btn-primary">+ New automation</Link>
       </div>
@@ -121,13 +130,21 @@ export default async function DashboardPage() {
       <div className="grid gap-4 lg:grid-cols-2">
         <Section title="Top posts by DMs">
           {topPosts.length === 0 ? <p className="text-sm text-dim">No DMs sent yet.</p> : (
-            <div className="space-y-2">
-              {topPosts.map(([mid, n], i) => (
-                <div key={mid} className="flex items-center gap-3 text-sm">
-                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-accent/15 text-xs font-bold text-accent">{i + 1}</span>
-                  <span className="flex-1 truncate font-mono text-xs text-dim">…{mid.slice(-12)}</span>
-                  <span className="font-semibold">{n} DMs</span>
-                </div>
+            <div className="space-y-2.5">
+              {topPosts.map(({ id, n, media }, i) => (
+                <a key={id} href={media?.permalink ?? "#"} target={media?.permalink ? "_blank" : undefined} rel="noreferrer"
+                  className="flex items-center gap-3 rounded-xl p-1.5 transition-colors hover:bg-surface-2">
+                  <span className="relative h-11 w-11 flex-none overflow-hidden rounded-lg bg-surface-2">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    {media?.imageUrl ? <img src={media.imageUrl} alt="" className="h-full w-full object-cover" /> : <span className="flex h-full items-center justify-center text-[9px] text-dim">post</span>}
+                    <span className="absolute -left-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-accent text-[10px] font-bold text-white ring-2 ring-surface">{i + 1}</span>
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium">{media?.caption || <span className="text-dim">Post …{id.slice(-8)}</span>}</span>
+                    {media && <span className="text-[11px] text-dim">❤ {media.likeCount ?? "–"} · 💬 {media.commentsCount ?? "–"}</span>}
+                  </span>
+                  <span className="flex-none text-right"><span className="text-sm font-bold text-accent">{n}</span><span className="block text-[10px] text-dim">DMs</span></span>
+                </a>
               ))}
             </div>
           )}
