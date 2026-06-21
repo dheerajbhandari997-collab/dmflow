@@ -62,42 +62,62 @@ export default async function AutomationsPage({
         )}
         {rows.map((a) => {
           const trig = a.triggers?.[0];
-          const kw = trig && trig.keyword_mode !== "any" ? trig.keywords.join(", ") : "any comment";
+          const anyWord = !trig || trig.keyword_mode === "any";
+          const kws = anyWord ? [] : trig.keywords;
           const st = stats.get(a.id);
+          const rate = st && st.sent + st.failed > 0 ? Math.round((st.sent / (st.sent + st.failed)) * 100) : null;
           return (
-            <div key={a.id} className="card flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
-                  <span className={`h-2 w-2 rounded-full ${a.status === "active" ? "bg-success" : "bg-dim"}`} />
-                  <span className="truncate font-semibold">{a.name}</span>
-                </div>
-                <div className="mt-1 truncate text-xs text-dim">
-                  @{a.instagram_accounts?.username ?? "—"} · triggers on {kw}
-                </div>
-                {st && (st.sent || st.failed) ? (
-                  <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px]">
-                    <span className="rounded-md bg-success/12 px-1.5 py-0.5 font-medium text-success">✓ {st.sent} sent</span>
-                    {st.failed > 0 && <span className="rounded-md bg-danger/12 px-1.5 py-0.5 font-medium text-danger">✗ {st.failed} failed</span>}
-                    {st.ineligible > 0 && <span className="rounded-md bg-warn/12 px-1.5 py-0.5 font-medium text-warn">{st.ineligible} not eligible</span>}
+            <div key={a.id} className="card p-4">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <span className={`h-2.5 w-2.5 flex-none rounded-full ${a.status === "active" ? "bg-success shadow-[0_0_0_3px_rgba(16,185,129,0.15)]" : "bg-dim"}`} />
+                    <span className="truncate font-semibold">{a.name}</span>
+                    <span className="text-xs text-dim">· @{a.instagram_accounts?.username ?? "—"}</span>
                   </div>
-                ) : null}
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                    <span className="text-[11px] text-dim">When comment contains</span>
+                    {anyWord ? (
+                      <span className="pill bg-surface-2 text-dim">any word</span>
+                    ) : (
+                      <>
+                        {kws.slice(0, 6).map((k) => <span key={k} className="pill bg-accent/12 text-accent">{k}</span>)}
+                        {kws.length > 6 && <span className="pill bg-surface-2 text-dim">+{kws.length - 6}</span>}
+                      </>
+                    )}
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {a.status === "active" && <RunButton id={a.id} />}
+                  <Link href={`/dashboard/automations/${a.id}/edit`} className="btn btn-ghost px-3 py-1.5 text-xs">Edit</Link>
+                  <form action={toggleStatus}>
+                    <input type="hidden" name="id" value={a.id} />
+                    <input type="hidden" name="status" value={a.status} />
+                    <button className="btn btn-ghost px-3 py-1.5 text-xs">{a.status === "active" ? "Pause" : "Activate"}</button>
+                  </form>
+                  <form action={deleteAutomation}>
+                    <input type="hidden" name="id" value={a.id} />
+                    <button aria-label="Delete" className="flex h-8 w-8 items-center justify-center rounded-lg text-dim hover:bg-danger/10 hover:text-danger">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" /></svg>
+                    </button>
+                  </form>
+                </div>
               </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className={`pill ${a.status === "active" ? "bg-success/15 text-success" : "bg-surface-2 text-dim"}`}>
-                  {a.status}
-                </span>
-                {a.status === "active" && <RunButton id={a.id} />}
-                <Link href={`/dashboard/automations/${a.id}/edit`} className="btn btn-ghost px-3 py-1.5 text-xs">Edit</Link>
-                <form action={toggleStatus}>
-                  <input type="hidden" name="id" value={a.id} />
-                  <input type="hidden" name="status" value={a.status} />
-                  <button className="btn btn-ghost px-3 py-1.5 text-xs">{a.status === "active" ? "Pause" : "Activate"}</button>
-                </form>
-                <form action={deleteAutomation}>
-                  <input type="hidden" name="id" value={a.id} />
-                  <button className="rounded-lg px-2 py-1.5 text-xs text-danger hover:bg-danger/10">Delete</button>
-                </form>
-              </div>
+              {st && (st.sent || st.failed) ? (
+                <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border/60 pt-3 text-[11px]">
+                  <span className="rounded-md bg-success/12 px-2 py-0.5 font-semibold text-success">✓ {st.sent} delivered</span>
+                  {st.failed > 0 && <span className="rounded-md bg-danger/12 px-2 py-0.5 font-semibold text-danger">✗ {st.failed} failed</span>}
+                  {st.ineligible > 0 && <span className="rounded-md bg-warn/12 px-2 py-0.5 font-semibold text-warn">{st.ineligible} not eligible</span>}
+                  {rate !== null && (
+                    <span className="ml-auto flex items-center gap-2 text-dim">
+                      <span className="hidden h-1.5 w-24 overflow-hidden rounded-full bg-surface-2 sm:block"><span className="block h-full rounded-full bg-success" style={{ width: `${rate}%` }} /></span>
+                      <span className="font-semibold text-text">{rate}%</span> delivery
+                    </span>
+                  )}
+                </div>
+              ) : (
+                <div className="mt-3 border-t border-border/60 pt-3 text-[11px] text-dim">No runs yet — it fires automatically on new comments, or hit Run now.</div>
+              )}
             </div>
           );
         })}
