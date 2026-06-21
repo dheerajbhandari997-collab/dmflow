@@ -6,8 +6,8 @@ import { usePathname } from "next/navigation";
 const items = [
   { href: "/dashboard", label: "Overview", icon: "M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z" },
   { href: "/dashboard/automations", label: "Automations", icon: "M13 2 3 14h7l-1 8 11-12h-7z" },
-  { href: "/dashboard/flows", label: "Flows", icon: "M5 6h6M5 6a2 2 0 1 0-4 0 2 2 0 0 0 4 0m6 0a2 2 0 1 0 4 0 2 2 0 0 0-4 0m2 2v6m0 4a2 2 0 1 0 0-4 2 2 0 0 0 0 4" },
   { href: "/dashboard/ai", label: "AI Assistant", icon: "M12 2a2 2 0 0 1 2 2v1h3a2 2 0 0 1 2 2v3h1a2 2 0 0 1 0 4h-1v3a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-3H4a2 2 0 0 1 0-4h1V7a2 2 0 0 1 2-2h3V4a2 2 0 0 1 2-2zM9 11h.01M15 11h.01M9.5 15h5" },
+  { href: "/dashboard/studio", label: "Content Studio", icon: "M12 3v2m0 14v2M5 12H3m18 0h-2M7.8 7.8 6.3 6.3m11.4 0-1.5 1.5M7.8 16.2l-1.5 1.5m11.4 0-1.5-1.5M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0z" },
   { href: "/dashboard/products", label: "Products", icon: "M20 7 12 3 4 7m16 0-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" },
   { href: "/dashboard/accounts", label: "Instagram", icon: "" }, // camera handled below
   { href: "/dashboard/contacts", label: "Contacts", icon: "M17 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8" },
@@ -34,7 +34,7 @@ function Icon({ href, d }: { href: string; d: string }) {
 const adminItem = { href: "/dashboard/admin", label: "Admin", icon: "M12 2 4 5v6c0 5 3.4 8.5 8 10 4.6-1.5 8-5 8-10V5z" };
 
 // Mobile bottom bar shows the 5 most-used destinations (others live in the sidebar).
-const MOBILE_HREFS = ["/dashboard", "/dashboard/automations", "/dashboard/flows", "/dashboard/contacts", "/dashboard/accounts"];
+const MOBILE_HREFS = ["/dashboard", "/dashboard/ai", "/dashboard/products", "/dashboard/automations", "/dashboard/contacts"];
 
 export function DashNav({ variant, isAdmin = false }: { variant: "sidebar" | "mobile"; isAdmin?: boolean }) {
   const path = usePathname();
@@ -49,7 +49,7 @@ export function DashNav({ variant, isAdmin = false }: { variant: "sidebar" | "mo
           <Link key={n.href} href={n.href}
             className={`flex flex-1 flex-col items-center gap-0.5 rounded-lg py-1.5 text-[10px] font-medium ${isActive(n.href) ? "text-accent" : "text-dim"}`}>
             <Icon href={n.href} d={n.icon} />
-            <span className="max-w-full truncate">{n.label === "Automations" ? "Autos" : n.label === "Instagram" ? "IG" : n.label}</span>
+            <span className="max-w-full truncate">{n.label === "Automations" ? "Autos" : n.label === "Instagram" ? "IG" : n.label === "AI Assistant" ? "AI" : n.label}</span>
           </Link>
         ))}
       </nav>
