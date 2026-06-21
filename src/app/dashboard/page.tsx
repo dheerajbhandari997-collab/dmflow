@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requireOrg } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { KpiCard, Section, DayBars, StatBar, relativeTime } from "./_ui";
+import { KpiCard, Section, DayBars, StatBar, relativeTime, ic } from "./_ui";
 
 export const dynamic = "force-dynamic";
 
@@ -93,12 +93,12 @@ export default async function DashboardPage() {
 
       {/* KPIs */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <KpiCard label="DMs sent" value={sent.toLocaleString()} tone="text-success"
+        <KpiCard label="DMs sent" value={sent.toLocaleString()} icon={ic.send} chipClass="bg-accent/12 text-accent"
           sub={<span className={trend >= 0 ? "text-success" : "text-danger"}>{trend >= 0 ? "▲" : "▼"} {Math.abs(trend)}% vs prev 7d</span>} />
-        <KpiCard label="Delivery rate" value={`${deliveryRate}%`} tone={deliveryRate >= 50 ? "text-success" : "text-warn"}
-          sub={`${sent} sent · ${failed} failed`} />
-        <KpiCard label="Contacts" value={contacts.length.toLocaleString()} sub={`+${new7} this week`} />
-        <KpiCard label="Active automations" value={activeAutos} sub={`${autos.length} total`} />
+        <KpiCard label="Delivery rate" value={`${deliveryRate}%`} icon={ic.rate} chipClass={deliveryRate >= 50 ? "bg-success/12 text-success" : "bg-warn/12 text-warn"}
+          tone={deliveryRate >= 50 ? "text-success" : "text-warn"} sub={`${sent} sent · ${failed} failed`} />
+        <KpiCard label="Contacts" value={contacts.length.toLocaleString()} icon={ic.users} chipClass="bg-pink/12 text-pink" sub={`+${new7} this week`} />
+        <KpiCard label="Active automations" value={activeAutos} icon={ic.bolt} chipClass="bg-accent/12 text-accent" sub={`${autos.length} total`} />
       </div>
 
       {/* Charts */}
