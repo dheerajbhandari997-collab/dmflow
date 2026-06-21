@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 const items = [
   { href: "/dashboard", label: "Overview", icon: "M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z" },
   { href: "/dashboard/automations", label: "Automations", icon: "M13 2 3 14h7l-1 8 11-12h-7z" },
+  { href: "/dashboard/flows", label: "Flows", icon: "M5 6h6M5 6a2 2 0 1 0-4 0 2 2 0 0 0 4 0m6 0a2 2 0 1 0 4 0 2 2 0 0 0-4 0m2 2v6m0 4a2 2 0 1 0 0-4 2 2 0 0 0 0 4" },
   { href: "/dashboard/accounts", label: "Instagram", icon: "" }, // camera handled below
   { href: "/dashboard/contacts", label: "Contacts", icon: "M17 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8" },
   { href: "/dashboard/settings", label: "Settings", icon: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6M19 12a7 7 0 0 0-.1-1l2-1.5-2-3.5-2.3 1a7 7 0 0 0-1.7-1l-.4-2.5h-4l-.4 2.5a7 7 0 0 0-1.7 1l-2.3-1-2 3.5 2 1.5a7 7 0 0 0 0 2l-2 1.5 2 3.5 2.3-1a7 7 0 0 0 1.7 1l.4 2.5h4l.4-2.5a7 7 0 0 0 1.7-1l2.3 1 2-3.5-2-1.5a7 7 0 0 0 .1-1z" },
