@@ -1,5 +1,6 @@
 import { requireOrg } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
+import { getOrgMedia, type MediaItem } from "@/lib/media";
 import { redirect } from "next/navigation";
 import { FlowBuilder } from "../_builder";
 
@@ -13,11 +14,13 @@ export default async function FlowBuilderPage({ params }: { params: Promise<{ id
   if (!flow) redirect("/dashboard/flows");
 
   const graph = (flow.graph as { nodes: unknown[]; edges: unknown[] }) ?? { nodes: [], edges: [] };
+  let media: MediaItem[] = [];
+  try { media = await getOrgMedia(); } catch { /* optional */ }
 
   return (
     <div className="fixed inset-0 z-50 bg-bg">
       {/* @ts-expect-error graph nodes/edges are loosely typed from JSON */}
-      <FlowBuilder id={flow.id} initialName={flow.name} initialGraph={graph} initialStatus={flow.status} />
+      <FlowBuilder id={flow.id} initialName={flow.name} initialGraph={graph} initialStatus={flow.status} media={media} />
     </div>
   );
 }
