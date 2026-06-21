@@ -37,7 +37,7 @@ export async function getOrgMedia(): Promise<MediaItem[]> {
           username: a.username,
           id: m.id,
           permalink: m.permalink,
-          caption: (m.caption ?? "").replace(/\s+/g, " ").slice(0, 80),
+          caption: (m.caption ?? "").replace(/\s+/g, " ").slice(0, 60),
           mediaType: m.media_type,
           imageUrl: m.thumbnail_url ?? m.media_url ?? null,
           likeCount: typeof m.like_count === "number" ? m.like_count : null,

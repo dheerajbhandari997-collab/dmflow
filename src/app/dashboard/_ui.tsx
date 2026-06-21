@@ -42,7 +42,7 @@ export const ic = {
 
 export function Section({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
   return (
-    <section className="card p-4 sm:p-5">
+    <section className="card min-w-0 p-4 sm:p-5">
       <div className="mb-4 flex items-center justify-between">
         <h2 className="text-sm font-semibold">{title}</h2>
         {action}

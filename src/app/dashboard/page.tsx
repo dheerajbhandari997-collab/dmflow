@@ -133,17 +133,17 @@ export default async function DashboardPage() {
             <div className="space-y-2.5">
               {topPosts.map(({ id, n, media }, i) => (
                 <a key={id} href={media?.permalink ?? "#"} target={media?.permalink ? "_blank" : undefined} rel="noreferrer"
-                  className="flex items-center gap-3 rounded-xl p-1.5 transition-colors hover:bg-surface-2">
+                  className="flex w-full min-w-0 items-center gap-3 overflow-hidden rounded-xl p-1.5 transition-colors hover:bg-surface-2">
                   <span className="relative h-11 w-11 flex-none overflow-hidden rounded-lg bg-surface-2">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     {media?.imageUrl ? <img src={media.imageUrl} alt="" className="h-full w-full object-cover" /> : <span className="flex h-full items-center justify-center text-[9px] text-dim">post</span>}
                     <span className="absolute -left-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-accent text-[10px] font-bold text-white ring-2 ring-surface">{i + 1}</span>
                   </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium">{media?.caption || <span className="text-dim">Post …{id.slice(-8)}</span>}</span>
-                    {media && <span className="text-[11px] text-dim">❤ {media.likeCount ?? "–"} · 💬 {media.commentsCount ?? "–"}</span>}
-                  </span>
-                  <span className="flex-none text-right"><span className="text-sm font-bold text-accent">{n}</span><span className="block text-[10px] text-dim">DMs</span></span>
+                  <div className="min-w-0 flex-1 overflow-hidden">
+                    <div className="truncate text-sm font-medium">{media?.caption || `Post …${id.slice(-8)}`}</div>
+                    {media && <div className="text-[11px] text-dim">❤ {media.likeCount ?? "–"} · 💬 {media.commentsCount ?? "–"}</div>}
+                  </div>
+                  <div className="flex-none text-right"><div className="text-sm font-bold text-accent">{n}</div><div className="text-[10px] text-dim">DMs</div></div>
                 </a>
               ))}
             </div>
