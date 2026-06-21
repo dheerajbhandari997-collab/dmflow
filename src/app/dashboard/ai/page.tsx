@@ -10,6 +10,7 @@ export const metadata = { title: "AI Assistant · DMFlow" };
 type Settings = {
   enabled: boolean; tone: string | null; language: string | null;
   emojis: boolean; products: string | null; custom_instructions: string | null;
+  test_senders: string[] | null;
 };
 type AiMsg = { intent: string | null; ai_reply: string | null; escalated: boolean; status: string; created_at: string; inbound_text: string | null };
 
@@ -21,10 +22,10 @@ export default async function AiPage({ searchParams }: { searchParams: Promise<{
   const { saved } = await searchParams;
   const supabase = await createClient();
   const [{ data: s }, { data: msgs }] = await Promise.all([
-    supabase.from("ai_settings").select("enabled, tone, language, emojis, products, custom_instructions").maybeSingle(),
+    supabase.from("ai_settings").select("enabled, tone, language, emojis, products, custom_instructions, test_senders").maybeSingle(),
     supabase.from("ai_messages").select("intent, ai_reply, escalated, status, created_at, inbound_text").order("created_at", { ascending: false }).limit(8),
   ]);
-  const cfg = (s ?? { enabled: false, tone: "friendly", language: "auto", emojis: true, products: "", custom_instructions: "" }) as Settings;
+  const cfg = (s ?? { enabled: false, tone: "friendly", language: "auto", emojis: true, products: "", custom_instructions: "", test_senders: [] }) as Settings;
   const recent = (msgs ?? []) as AiMsg[];
   const keyMissing = !process.env.AI_API_KEY;
 
@@ -63,6 +64,11 @@ export default async function AiPage({ searchParams }: { searchParams: Promise<{
             </div>
             <input type="checkbox" name="enabled" defaultChecked={cfg.enabled} className="h-5 w-9 accent-[var(--color-accent)]" />
           </label>
+          <div className="mt-4 border-t border-border/60 pt-4">
+            <label className="label">Restrict to usernames (testing)</label>
+            <input name="test_senders" defaultValue={(cfg.test_senders ?? []).join(", ")} className="input" placeholder="e.g. mrdheerajs, myteammate" />
+            <p className="mt-1 text-xs text-dim">Comma-separated. When set, the AI <b>only</b> replies to these Instagram usernames — everyone else is ignored. Leave empty to reply to all customers.</p>
+          </div>
         </div>
 
         <div className="card space-y-4 p-5">

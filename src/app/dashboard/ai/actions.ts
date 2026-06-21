@@ -16,6 +16,8 @@ export async function saveAiSettings(formData: FormData) {
       emojis: formData.get("emojis") === "on",
       products: String(formData.get("products") || ""),
       custom_instructions: String(formData.get("custom_instructions") || ""),
+      test_senders: String(formData.get("test_senders") || "")
+        .split(/[\s,]+/).map((x) => x.trim().replace(/^@/, "").toLowerCase()).filter(Boolean),
       updated_at: new Date().toISOString(),
     },
     { onConflict: "org_id" }

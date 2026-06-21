@@ -63,6 +63,15 @@ export async function getProfile(token: string) {
   return (await res.json()) as { user_id: string; username: string };
 }
 
+// Resolve a message sender's IG username from their IGSID (within the 24h messaging window).
+export async function getSenderUsername(senderId: string, token: string): Promise<string | null> {
+  const p = new URLSearchParams({ fields: "username", access_token: token });
+  const res = await fetch(`${GRAPH}/${VERSION}/${senderId}?${p.toString()}`);
+  if (!res.ok) return null;
+  const j = (await res.json()) as { username?: string };
+  return j.username ?? null;
+}
+
 // Subscribe the app to this IG account's webhook events (comments + messages for postbacks).
 export async function subscribeComments(igId: string, token: string) {
   const p = new URLSearchParams({ subscribed_fields: "comments,messages", access_token: token });

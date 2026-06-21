@@ -6,6 +6,7 @@ import {
   sendMessage,
   replyToComment,
   refreshLongLivedToken,
+  getSenderUsername,
   type Card,
 } from "../instagram";
 import { commentMatches, type KeywordMode, type MediaScope } from "../matcher";
@@ -325,6 +326,15 @@ export async function handleAiDm(data: AiDmJob) {
   const { data: s } = await admin.from("ai_settings").select("*").eq("org_id", account.org_id).maybeSingle();
   if (!s?.enabled) return { skipped: "ai_disabled" };
 
+  const token = decrypt(account.access_token_enc as string);
+
+  // Optional test allowlist: when set, only reply to these usernames (fail-closed).
+  const allow = ((s.test_senders as string[] | null) ?? []).map((u) => u.toLowerCase().replace(/^@/, ""));
+  if (allow.length) {
+    const username = (await getSenderUsername(senderId, token))?.toLowerCase();
+    if (!username || !allow.includes(username)) return { skipped: "not_allowlisted", username: username ?? null };
+  }
+
   // Org name for brand voice.
   const { data: org } = await admin.from("organizations").select("name").eq("id", account.org_id).maybeSingle();
 
@@ -341,7 +351,6 @@ export async function handleAiDm(data: AiDmJob) {
       customInstructions: s.custom_instructions ?? undefined,
     });
 
-    const token = decrypt(account.access_token_enc as string);
     await sendMessage(igUserId, token, senderId, ai.reply);
     await log({ intent: ai.intent, ai_reply: ai.reply, escalated: ai.escalate, status: "sent" });
     return { sent: true, intent: ai.intent, escalated: ai.escalate };
