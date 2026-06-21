@@ -15,7 +15,7 @@ export function KpiCard({
   icon?: ReactNode;
 }) {
   return (
-    <div className="card p-4 sm:p-5">
+    <div className="card card-hover p-4 sm:p-5">
       <div className="flex items-start justify-between gap-2">
         <div className="text-xs font-medium text-dim">{label}</div>
         {icon && <div className="text-dim">{icon}</div>}

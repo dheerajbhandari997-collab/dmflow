@@ -50,10 +50,10 @@ export function DashNav({ variant, isAdmin = false }: { variant: "sidebar" | "mo
   }
 
   return (
-    <nav className="mt-4 flex flex-1 flex-col gap-1">
+    <nav className="mt-1.5 flex flex-1 flex-col gap-1">
       {navItems.map((n) => (
         <Link key={n.href} href={n.href}
-          className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${isActive(n.href) ? "bg-accent/15 text-accent" : "text-dim hover:bg-surface-2 hover:text-text"}`}>
+          className={`nav-item flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors ${isActive(n.href) ? "nav-item-active" : "font-medium text-dim hover:bg-surface-2 hover:text-text"}`}>
           <Icon href={n.href} d={n.icon} />
           {n.label}
         </Link>
