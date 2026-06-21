@@ -34,7 +34,7 @@ function Icon({ href, d }: { href: string; d: string }) {
 const adminItem = { href: "/dashboard/admin", label: "Admin", icon: "M12 2 4 5v6c0 5 3.4 8.5 8 10 4.6-1.5 8-5 8-10V5z" };
 
 // Mobile bottom bar shows the 5 most-used destinations (others live in the sidebar).
-const MOBILE_HREFS = ["/dashboard", "/dashboard/ai", "/dashboard/products", "/dashboard/automations", "/dashboard/contacts"];
+const MOBILE_HREFS = ["/dashboard", "/dashboard/studio", "/dashboard/products", "/dashboard/ai", "/dashboard/automations"];
 
 export function DashNav({ variant, isAdmin = false }: { variant: "sidebar" | "mobile"; isAdmin?: boolean }) {
   const path = usePathname();
@@ -49,7 +49,7 @@ export function DashNav({ variant, isAdmin = false }: { variant: "sidebar" | "mo
           <Link key={n.href} href={n.href}
             className={`flex flex-1 flex-col items-center gap-0.5 rounded-lg py-1.5 text-[10px] font-medium ${isActive(n.href) ? "text-accent" : "text-dim"}`}>
             <Icon href={n.href} d={n.icon} />
-            <span className="max-w-full truncate">{n.label === "Automations" ? "Autos" : n.label === "Instagram" ? "IG" : n.label === "AI Assistant" ? "AI" : n.label}</span>
+            <span className="max-w-full truncate">{n.label === "Automations" ? "Autos" : n.label === "Instagram" ? "IG" : n.label === "AI Assistant" ? "AI" : n.label === "Content Studio" ? "Studio" : n.label}</span>
           </Link>
         ))}
       </nav>
