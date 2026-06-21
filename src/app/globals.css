@@ -29,12 +29,37 @@
 
 html { color-scheme: light; }
 
+/* ---- dark theme ---- */
+html.dark {
+  color-scheme: dark;
+  --color-bg: #0c0b16;
+  --color-surface: #16142a;
+  --color-surface-2: #221f3a;
+  --color-border: #2c2a47;
+  --color-text: #f1f0f8;
+  --color-dim: #9694b6;
+  --color-accent: #8b7cff;
+  --color-accent-hover: #9a8dff;
+}
+html.dark .card {
+  box-shadow: 0 1px 2px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.04);
+}
+html.dark .card-hover:hover {
+  box-shadow: 0 8px 28px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.04);
+  border-color: color-mix(in srgb, var(--color-accent) 45%, var(--color-border));
+}
+html.dark .btn-ghost { background: var(--color-surface-2); }
+html.dark .skeleton { background: linear-gradient(100deg, #1c1a30 28%, #262340 50%, #1c1a30 72%); }
+html.dark ::-webkit-scrollbar-thumb { background: #36335a; border-color: var(--color-bg); }
+html.dark ::selection { background: rgba(139, 124, 255, 0.32); }
+
 body {
   background: var(--color-bg);
   color: var(--color-text);
   font-family: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+  transition: background-color 0.2s ease, color 0.2s ease;
 }
 
 /* layered ambient background — more depth than a flat tint */

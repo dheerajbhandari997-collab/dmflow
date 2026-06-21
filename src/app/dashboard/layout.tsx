@@ -2,6 +2,7 @@ import { requireOrg, isAdminUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { signOut } from "@/app/auth/actions";
 import { DashNav } from "./_nav";
+import { ThemeToggle } from "./_theme-toggle";
 
 function BrandMark() {
   return (
@@ -36,8 +37,11 @@ export default async function DashboardLayout({ children }: { children: React.Re
         <div className="mt-5 px-2 text-[10px] font-semibold uppercase tracking-wider text-dim">Menu</div>
         <DashNav variant="sidebar" isAdmin={admin} />
 
-        {/* user block */}
-        <div className="mt-auto border-t border-border pt-3">
+        {/* theme toggle + user block */}
+        <div className="mt-auto">
+          <ThemeToggle />
+        </div>
+        <div className="border-t border-border pt-3">
           <div className="flex items-center gap-2.5 rounded-xl px-2 py-2">
             <span className="flex h-8 w-8 flex-none items-center justify-center rounded-full text-xs font-bold text-white" style={{ background: "linear-gradient(135deg,#8b7cff,#e879f9)" }}>{initial}</span>
             <div className="min-w-0 flex-1">
@@ -56,11 +60,14 @@ export default async function DashboardLayout({ children }: { children: React.Re
       {/* mobile top bar */}
       <header className="glass sticky top-0 z-30 flex items-center justify-between border-b border-border px-4 py-3 md:hidden">
         <BrandMark />
-        <form action={signOut}>
-          <button type="submit" className="flex h-8 w-8 items-center justify-center rounded-lg text-dim hover:text-danger">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" /></svg>
-          </button>
-        </form>
+        <div className="flex items-center gap-1">
+          <ThemeToggle compact />
+          <form action={signOut}>
+            <button type="submit" className="flex h-8 w-8 items-center justify-center rounded-lg text-dim hover:text-danger">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" /></svg>
+            </button>
+          </form>
+        </div>
       </header>
 
       <main className="flex-1 p-5 pb-24 md:p-8 md:pb-8">
