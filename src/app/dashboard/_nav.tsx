@@ -8,6 +8,7 @@ const items = [
   { href: "/dashboard/automations", label: "Automations", icon: "M13 2 3 14h7l-1 8 11-12h-7z" },
   { href: "/dashboard/flows", label: "Flows", icon: "M5 6h6M5 6a2 2 0 1 0-4 0 2 2 0 0 0 4 0m6 0a2 2 0 1 0 4 0 2 2 0 0 0-4 0m2 2v6m0 4a2 2 0 1 0 0-4 2 2 0 0 0 0 4" },
   { href: "/dashboard/ai", label: "AI Assistant", icon: "M12 2a2 2 0 0 1 2 2v1h3a2 2 0 0 1 2 2v3h1a2 2 0 0 1 0 4h-1v3a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-3H4a2 2 0 0 1 0-4h1V7a2 2 0 0 1 2-2h3V4a2 2 0 0 1 2-2zM9 11h.01M15 11h.01M9.5 15h5" },
+  { href: "/dashboard/products", label: "Products", icon: "M20 7 12 3 4 7m16 0-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" },
   { href: "/dashboard/accounts", label: "Instagram", icon: "" }, // camera handled below
   { href: "/dashboard/contacts", label: "Contacts", icon: "M17 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8" },
   { href: "/dashboard/settings", label: "Settings", icon: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6M19 12a7 7 0 0 0-.1-1l2-1.5-2-3.5-2.3 1a7 7 0 0 0-1.7-1l-.4-2.5h-4l-.4 2.5a7 7 0 0 0-1.7 1l-2.3-1-2 3.5 2 1.5a7 7 0 0 0 0 2l-2 1.5 2 3.5 2.3-1a7 7 0 0 0 1.7 1l.4 2.5h4l.4-2.5a7 7 0 0 0 1.7-1l2.3 1 2-3.5-2-1.5a7 7 0 0 0 .1-1z" },

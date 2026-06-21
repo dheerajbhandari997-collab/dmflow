@@ -11,6 +11,7 @@ import {
 } from "../instagram";
 import { commentMatches, type KeywordMode, type MediaScope } from "../matcher";
 import { generateDmReply } from "../ai";
+import { buildCatalogText } from "../catalog";
 import { reminderQueue, REMINDER_DELAY_MS, type CommentJob, type PostbackJob, type ReminderJob, type AiDmJob } from "./queues";
 
 const HOURLY_LIMIT = 200; // Meta cap: 200 messages/hour/account
@@ -338,6 +339,10 @@ export async function handleAiDm(data: AiDmJob) {
   // Org name for brand voice.
   const { data: org } = await admin.from("organizations").select("name").eq("id", account.org_id).maybeSingle();
 
+  // Prefer the structured Product Catalog (stock-aware); fall back to the freeform text.
+  const catalog = await buildCatalogText(admin, account.org_id);
+  const products = catalog || (s.products ?? undefined);
+
   const log = (row: Record<string, unknown>) =>
     admin.from("ai_messages").insert({ org_id: account.org_id, ig_account_id: igUserId, sender_id: senderId, inbound_text: text.slice(0, 1000), ...row });
 
@@ -347,7 +352,7 @@ export async function handleAiDm(data: AiDmJob) {
       tone: s.tone ?? undefined,
       language: s.language ?? undefined,
       emojis: s.emojis ?? true,
-      products: s.products ?? undefined,
+      products,
       customInstructions: s.custom_instructions ?? undefined,
     });
 
