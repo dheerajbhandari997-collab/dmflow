@@ -26,7 +26,7 @@ export default async function AiPage({ searchParams }: { searchParams: Promise<{
   ]);
   const cfg = (s ?? { enabled: false, tone: "friendly", language: "auto", emojis: true, products: "", custom_instructions: "" }) as Settings;
   const recent = (msgs ?? []) as AiMsg[];
-  const keyMissing = !process.env.ANTHROPIC_API_KEY;
+  const keyMissing = !process.env.GEMINI_API_KEY;
 
   const sent = recent.filter((m) => m.status === "sent").length;
   const escalated = recent.filter((m) => m.escalated).length;
@@ -40,8 +40,8 @@ export default async function AiPage({ searchParams }: { searchParams: Promise<{
 
       {keyMissing && (
         <div className="card border-warn/40 bg-warn/5 p-4">
-          <div className="text-sm font-semibold text-warn">⚠ Setup needed: Anthropic API key</div>
-          <p className="mt-1 text-xs text-dim">The AI assistant needs an <code className="rounded bg-surface-2 px-1">ANTHROPIC_API_KEY</code> in the server&rsquo;s <code className="rounded bg-surface-2 px-1">.env.local</code>. Add it and restart the worker, then enable below.</p>
+          <div className="text-sm font-semibold text-warn">⚠ Setup needed: Gemini API key</div>
+          <p className="mt-1 text-xs text-dim">The AI assistant needs a <code className="rounded bg-surface-2 px-1">GEMINI_API_KEY</code> in the server&rsquo;s <code className="rounded bg-surface-2 px-1">.env.local</code>. Add it and restart the worker, then enable below.</p>
         </div>
       )}
       {saved !== undefined && (

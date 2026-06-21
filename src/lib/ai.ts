@@ -1,7 +1,8 @@
-import Anthropic from "@anthropic-ai/sdk";
+import { GoogleGenAI, Type } from "@google/genai";
 
-// Reads ANTHROPIC_API_KEY from the environment.
-const client = new Anthropic();
+// Reads GEMINI_API_KEY from the environment.
+const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+const MODEL = process.env.GEMINI_MODEL || "gemini-2.0-flash";
 
 export type Intent =
   | "pricing" | "product" | "shipping" | "refund"
@@ -22,16 +23,22 @@ export type BrandContext = {
   customInstructions?: string;
 };
 
+const INTENTS = ["pricing", "product", "shipping", "refund", "collaboration", "support", "spam", "abuse", "other"];
+
 const SCHEMA = {
-  type: "object",
+  type: Type.OBJECT,
   properties: {
-    intent: { type: "string", enum: ["pricing", "product", "shipping", "refund", "collaboration", "support", "spam", "abuse", "other"] },
-    reply: { type: "string", description: "The message to send back to the customer." },
-    escalate: { type: "boolean", description: "True if a human should take over (angry customer, refund dispute, complex or high-value request)." },
+    intent: { type: Type.STRING, enum: INTENTS },
+    reply: { type: Type.STRING, description: "The message to send back to the customer." },
+    escalate: { type: Type.BOOLEAN, description: "True if a human should take over (angry customer, refund dispute, complex or high-value request)." },
   },
   required: ["intent", "reply", "escalate"],
-  additionalProperties: false,
-} as const;
+  propertyOrdering: ["intent", "reply", "escalate"],
+};
+
+const LANG = (l?: string) =>
+  l === "en" ? "English" : l === "hi" ? "Hindi" : l === "hinglish" ? "Hinglish"
+  : l && l !== "auto" ? l : "the same language the customer used";
 
 function buildSystem(ctx: BrandContext): string {
   return [
@@ -39,7 +46,7 @@ function buildSystem(ctx: BrandContext): string {
     `Your goal: convert interested followers into customers while being genuinely helpful.`,
     ``,
     `Voice: ${ctx.tone || "friendly, warm, and concise"}. Sound like a real person, not a robot.`,
-    `Language: reply in ${ctx.language || "the same language the customer used"}.`,
+    `Language: reply in ${LANG(ctx.language)}.`,
     ctx.emojis === false ? `Do not use emojis.` : `Use tasteful emojis sparingly.`,
     ``,
     ctx.products ? `Catalog / offers you may reference:\n${ctx.products}` : ``,
@@ -56,16 +63,19 @@ function buildSystem(ctx: BrandContext): string {
   ].filter(Boolean).join("\n");
 }
 
-// Classify an incoming DM and generate a sales-focused reply in one call.
+// Classify an incoming DM and generate a sales-focused reply in one Gemini call.
 export async function generateDmReply(message: string, ctx: BrandContext): Promise<AiReply> {
-  const response = await client.messages.create({
-    model: "claude-opus-4-8",
-    max_tokens: 600,
-    system: buildSystem(ctx),
-    output_config: { format: { type: "json_schema", schema: SCHEMA } },
-    messages: [{ role: "user", content: message.slice(0, 4000) }],
+  const res = await ai.models.generateContent({
+    model: MODEL,
+    contents: message.slice(0, 4000),
+    config: {
+      systemInstruction: buildSystem(ctx),
+      responseMimeType: "application/json",
+      responseSchema: SCHEMA,
+      maxOutputTokens: 600,
+      temperature: 0.7,
+    },
   });
-  const text = response.content.find((b) => b.type === "text")?.text ?? "{}";
-  const parsed = JSON.parse(text) as AiReply;
-  return parsed;
+  const text = res.text ?? "{}";
+  return JSON.parse(text) as AiReply;
 }
