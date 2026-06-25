@@ -9,11 +9,15 @@ import { handleComment, handlePostback, handleReminder, handleAiDm, refreshToken
 const log = (...args: unknown[]) => console.log(new Date().toISOString(), ...args);
 
 // Comment → DM. Concurrency 5; global limiter as a soft cap against Meta's per-account rate.
-const commentWorker = new Worker("comment", async (job) => handleComment(job.data), {
-  connection,
-  concurrency: 5,
-  limiter: { max: 10, duration: 1000 },
-});
+const commentWorker = new Worker(
+  "comment",
+  async (job) => handleComment(job.data, { lastAttempt: job.attemptsMade >= (job.opts.attempts ?? 1) - 1 }),
+  {
+    connection,
+    concurrency: 5,
+    limiter: { max: 10, duration: 1000 },
+  }
+);
 
 const postbackWorker = new Worker("postback", async (job) => handlePostback(job.data), {
   connection,

@@ -19,14 +19,14 @@ export function KpiCard({
   return (
     <div className="card card-hover p-4 sm:p-5">
       <div className="flex items-start justify-between gap-2">
-        <div className="text-xs font-medium text-dim">{label}</div>
+        <div className="text-xs font-semibold uppercase tracking-wide text-dim">{label}</div>
         {icon && (
-          <span className={`flex h-8 w-8 items-center justify-center rounded-lg ${chipClass ?? "bg-accent/12 text-accent"}`}>
+          <span className={`flex h-9 w-9 items-center justify-center rounded-xl ${chipClass ?? "bg-accent/12 text-accent"}`}>
             {icon}
           </span>
         )}
       </div>
-      <div className={`mt-3 text-2xl font-extrabold tabular-nums sm:text-[28px] ${tone ?? ""}`}>{value}</div>
+      <div className={`mt-3 text-2xl font-extrabold tabular-nums sm:text-[30px] ${tone ?? ""}`}>{value}</div>
       {sub && <div className="mt-1 text-xs text-dim">{sub}</div>}
     </div>
   );
@@ -71,7 +71,7 @@ export function DayBars({ data }: { data: { label: string; full: string; value: 
               style={{
                 height: `${(d.value / max) * 100}%`,
                 minHeight: d.value > 0 ? 8 : 3,
-                background: d.value > 0 ? "linear-gradient(180deg,#a78bfa,#6a5cff)" : "var(--color-surface-2)",
+                background: d.value > 0 ? "linear-gradient(180deg,#a78bfa,#6366f1)" : "var(--color-surface-2)",
               }}
             />
           </div>

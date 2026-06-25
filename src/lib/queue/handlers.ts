@@ -12,20 +12,30 @@ import {
 import { commentMatches, type KeywordMode, type MediaScope } from "../matcher";
 import { generateDmReply } from "../ai";
 import { buildCatalogText } from "../catalog";
+import { wrapTrackedLinks } from "../links";
 import { reminderQueue, REMINDER_DELAY_MS, type CommentJob, type PostbackJob, type ReminderJob, type AiDmJob } from "./queues";
 
 const HOURLY_LIMIT = 200; // Meta cap: 200 messages/hour/account
 
-type Trigger = { media_scope: MediaScope; media_id: string | null; keyword_mode: KeywordMode; keywords: string[] };
+type Trigger = { media_scope: MediaScope; media_id: string | null; media_ids?: string[] | null; keyword_mode: KeywordMode; keywords: string[]; negative_keywords?: string[] | null; sort?: number | null };
 type Template = {
   body: string;
   buttons: { label: string; url?: string; reply?: string; remind?: boolean }[];
   public_reply_text: string | null;
+  fallback_reply?: string | null;
   image_url?: string | null;
   cards?: Card[] | null;
   opening_message?: string | null;
   opening_button?: string | null;
+  sort?: number | null;
 };
+
+// Public replies can hold several variants (one per line); pick one at random so
+// Instagram doesn't flag repeated identical comment replies as spam.
+function pickVariant(text: string | null | undefined): string | null {
+  const lines = (text ?? "").split("\n").map((s) => s.trim()).filter(Boolean);
+  return lines.length ? lines[Math.floor(Math.random() * lines.length)] : null;
+}
 type Automation = { id: string; org_id: string; triggers: Trigger[]; dm_templates: Template[] };
 type SupabaseError = { code?: string; message?: string } | null;
 
@@ -47,7 +57,7 @@ async function logMessage(admin: ReturnType<typeof createAdminClient>, row: Reco
 async function loadActiveAutomations(admin: ReturnType<typeof createAdminClient>, accountId: string) {
   const withCards = await admin
     .from("automations")
-    .select("id, org_id, triggers(media_scope, media_id, keyword_mode, keywords), dm_templates(body, buttons, public_reply_text, image_url, cards, opening_message, opening_button)")
+    .select("id, org_id, triggers(media_scope, media_id, media_ids, keyword_mode, keywords, negative_keywords, sort), dm_templates(body, buttons, public_reply_text, fallback_reply, image_url, cards, opening_message, opening_button, sort)")
     .eq("ig_account_id", accountId)
     .eq("status", "active");
   let data: unknown = withCards.data;
@@ -78,7 +88,7 @@ async function loadActiveAutomations(admin: ReturnType<typeof createAdminClient>
 }
 
 // Comment → DM pipeline. Idempotent (one DM per comment), rate-limited, opt-out aware.
-export async function handleComment(data: CommentJob) {
+export async function handleComment(data: CommentJob, ctx?: { lastAttempt?: boolean }) {
   const { igUserId, commentId, text, fromId, fromUsername, mediaId } = data;
   const admin = createAdminClient();
 
@@ -107,12 +117,23 @@ export async function handleComment(data: CommentJob) {
     .maybeSingle();
   if (!prior.error && prior.data) return { skipped: "already_sent_for_post" };
 
-  // Active automations for this account, with their trigger + template.
+  // Active automations for this account. Each automation can hold several rules
+  // (a trigger paired with its DM template by `sort`); the first keyword match wins.
   const autos = await loadActiveAutomations(admin, account.id);
-  const match = autos.find((a) => {
-    const t = a.triggers?.[0];
-    return t ? commentMatches(t, { text, mediaId }) : false;
-  });
+  let match: Automation | null = null;
+  let template: Template | null = null;
+  for (const a of autos) {
+    const trigs = [...(a.triggers ?? [])].sort((x, y) => (x.sort ?? 0) - (y.sort ?? 0));
+    const tmplBySort = new Map((a.dm_templates ?? []).map((t) => [t.sort ?? 0, t]));
+    for (const trig of trigs) {
+      if (commentMatches(trig, { text, mediaId })) {
+        match = a;
+        template = tmplBySort.get(trig.sort ?? 0) ?? a.dm_templates?.[0] ?? null;
+        break;
+      }
+    }
+    if (match) break;
+  }
   if (!match) return { skipped: "no_match" };
 
   // Opt-out check.
@@ -141,8 +162,8 @@ export async function handleComment(data: CommentJob) {
   }
 
   // Send the private reply.
-  const template = match.dm_templates?.[0];
   if (!template) return { skipped: "no_template" };
+  const ruleSort = template.sort ?? 0;
   const token = decrypt(account.access_token_enc as string);
   // Prefer the multi-card carousel; fall back to a single card from legacy fields.
   let cards: Card[] =
@@ -153,21 +174,24 @@ export async function handleComment(data: CommentJob) {
   cards = cards.map((c) => ({
     ...c,
     buttons: (c.buttons ?? []).map((b) =>
-      b.remind ? { label: b.label, payload: `remind:${match.id}` } : b
+      b.remind ? { label: b.label, payload: `remind:${match.id}:${ruleSort}` } : b
     ),
   }));
+  // Rewrite link buttons to tracked /r/<id> redirects so we can count taps.
+  cards = await wrapTrackedLinks(admin, match.org_id, match.id, cards);
 
   try {
     if (template.opening_message) {
       // Send a teaser DM + button; tapping it delivers the cards (via postback).
       await sendPrivateReply(igUserId, token, commentId, [
-        { title: template.opening_message, buttons: [{ label: template.opening_button || "Get it", payload: `cards:${match.id}` }] },
+        { title: template.opening_message, buttons: [{ label: template.opening_button || "Get it", payload: `cards:${match.id}:${ruleSort}` }] },
       ]);
     } else {
       await sendPrivateReply(igUserId, token, commentId, cards);
     }
-    if (template.public_reply_text) {
-      await replyToComment(commentId, token, template.public_reply_text).catch(() => {});
+    const publicReply = pickVariant(template.public_reply_text);
+    if (publicReply) {
+      await replyToComment(commentId, token, publicReply).catch(() => {});
     }
     await logMessage(admin, { org_id: match.org_id, automation_id: match.id, comment_id: commentId, commenter_id: fromId, media_id: mediaId, status: "sent" });
     await admin
@@ -179,13 +203,20 @@ export async function handleComment(data: CommentJob) {
     return { sent: true };
   } catch (e) {
     const msg = String(e);
+    // Truly permanent — never retry. 2534025 = comment invalid for private reply,
+    // 2534014 = user not found.
+    const permanent = msg.includes("2534025") || msg.includes("2534014");
+    // Everything else (incl. Meta's flaky code 2 "Service temporarily unavailable" and
+    // 1545133) is usually transient — let BullMQ retry. Don't log a failed row on these
+    // non-final attempts, or the per-comment dedupe would block the retry.
+    if (!permanent && !ctx?.lastAttempt) throw e;
+
     await logMessage(admin, { org_id: match.org_id, automation_id: match.id, comment_id: commentId, commenter_id: fromId, media_id: mediaId, status: "failed", error: msg });
-    // Permanent IG errors (ineligible comment, user not found) — don't waste retries.
-    // 2534025 = comment invalid for private reply, 2534014 = user not found.
-    if (msg.includes("2534025") || msg.includes("2534014")) {
-      return { failed: "ig_permanent" };
-    }
-    throw e; // transient (rate limit, network) → let BullMQ retry
+    // Recover blocked DMs: when the DM was ultimately refused, post the public "link in bio" reply.
+    const blocked = msg.includes("2534025") || msg.includes("1545133") || msg.includes("1545041");
+    const fallback = blocked ? pickVariant(template.fallback_reply) : null;
+    if (fallback) await replyToComment(commentId, token, fallback).catch(() => {});
+    return { failed: permanent ? "ig_permanent" : "ig_failed" };
   }
 }
 
@@ -197,25 +228,27 @@ export async function handlePostback(data: PostbackJob) {
   const admin = createAdminClient();
   const { data: account } = await admin
     .from("instagram_accounts")
-    .select("access_token_enc")
+    .select("org_id, access_token_enc")
     .eq("ig_user_id", igUserId)
     .maybeSingle();
   if (!account) return { skipped: "no_account" };
   const token = decrypt(account.access_token_enc as string);
 
-  // Opening-DM button → deliver the automation's cards as a DM.
+  // Opening-DM button → deliver that rule's cards as a DM. Payload: cards:<automationId>:<sort>
   if (payload.startsWith("cards:")) {
-    const automationId = payload.slice("cards:".length);
+    const [automationId, sortStr] = payload.slice("cards:".length).split(":");
     const { data: tmpl } = await admin
       .from("dm_templates")
       .select("cards, body, image_url, buttons")
       .eq("automation_id", automationId)
+      .eq("sort", sortStr ? Number(sortStr) : 0)
       .maybeSingle();
     if (!tmpl) return { skipped: "no_template" };
     const tcards = (tmpl.cards as Card[] | null) ?? [];
-    const cards: Card[] = tcards.length
+    let cards: Card[] = tcards.length
       ? tcards
       : [{ title: tmpl.body as string, image_url: (tmpl.image_url as string | null) ?? null, buttons: (tmpl.buttons as Card["buttons"]) ?? [] }];
+    cards = await wrapTrackedLinks(admin, account.org_id as string, automationId, cards);
     await sendCardsToUser(igUserId, token, senderId, cards);
     return { sent: true };
   }
@@ -228,13 +261,13 @@ export async function handlePostback(data: PostbackJob) {
     return { sent: true };
   }
 
-  // Remind button → enqueue a delayed (12h) reminder job.
+  // Remind button → enqueue a delayed (12h) reminder job. Payload: remind:<automationId>:<sort>
   if (payload.startsWith("remind:")) {
-    const automationId = payload.slice("remind:".length).trim();
+    const [automationId, sortStr] = payload.slice("remind:".length).trim().split(":");
     if (!automationId) return { skipped: "empty" };
     await reminderQueue.add(
       "reminder",
-      { igUserId, senderId, automationId },
+      { igUserId, senderId, automationId, sort: sortStr ? Number(sortStr) : 0 },
       { delay: REMINDER_DELAY_MS }
     );
     return { scheduled: true };
@@ -245,19 +278,20 @@ export async function handlePostback(data: PostbackJob) {
 
 // Delayed 12-hour reminder: re-send the automation's cards to the user.
 export async function handleReminder(data: ReminderJob) {
-  const { igUserId, senderId, automationId } = data;
+  const { igUserId, senderId, automationId, sort } = data;
   const admin = createAdminClient();
 
   const { data: tmpl } = await admin
     .from("dm_templates")
     .select("cards, body, image_url, buttons")
     .eq("automation_id", automationId)
+    .eq("sort", sort ?? 0)
     .maybeSingle();
   if (!tmpl) return { skipped: "no_template" };
 
   const { data: account } = await admin
     .from("instagram_accounts")
-    .select("access_token_enc")
+    .select("org_id, access_token_enc")
     .eq("ig_user_id", igUserId)
     .maybeSingle();
   if (!account) return { skipped: "no_account" };
@@ -270,9 +304,10 @@ export async function handleReminder(data: ReminderJob) {
   cards = cards.map((c) => ({
     ...c,
     buttons: (c.buttons ?? []).map((b) =>
-      b.remind ? { label: b.label, payload: `remind:${automationId}` } : b
+      b.remind ? { label: b.label, payload: `remind:${automationId}:${sort ?? 0}` } : b
     ),
   }));
+  cards = await wrapTrackedLinks(admin, account.org_id as string, automationId, cards);
 
   await sendCardsToUser(igUserId, token, senderId, cards);
   return { sent: true };

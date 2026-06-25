@@ -11,7 +11,7 @@ export type CommentJob = {
   mediaId: string;
 };
 export type PostbackJob = { igUserId: string; senderId: string; payload: string };
-export type ReminderJob = { igUserId: string; senderId: string; automationId: string };
+export type ReminderJob = { igUserId: string; senderId: string; automationId: string; sort?: number };
 export type AiDmJob = { igUserId: string; senderId: string; text: string; mid: string };
 
 // Sensible defaults: retry transient failures, keep recent history bounded.
